@@ -1,0 +1,10 @@
+{
+  "job": "check_tables",
+  "copy": "history",
+  "scope": "all",
+  "started_utc": "2026-12-16T10:58:58.495888+00:00",
+  "status": "ok",
+  "steps": [],
+  "finished_utc": "2026-12-16T10:59:14.751495+00:00",
+  "total_seconds": 16.3
+}

@@ -1,7 +1,8 @@
 """
 Apply Finance's correction list to lake.kk.order_lines with MERGE INTO.
 
-Rules (data_findings F-02, F-12, F-13):
+Rules (data_findings F-02, F-12, F-13; mid-lab change: each corrected line also gets
+correction_reason and correction_raised_on, so it says why):
 - A correction REPLACES the line's discount (never adds to it), so applying the
   list twice changes nothing.
 - Identical repeated rows count once. The same line with two DIFFERENT values
@@ -99,21 +100,30 @@ def main(spark, args, log):
     # (Iceberg/Spark cannot plan a MERGE whose source refers back to its own target.)
     frozen = spark.createDataFrame(usable.collect(), usable.schema)
     frozen.createOrReplaceTempView("kk_corrections")
+    # a line needs the MERGE if its discount differs OR it does not yet say why (mid-lab change)
+    needs = ("t.discount_ghs <> c.correct_discount_ghs "
+             "OR t.correction_reason IS NULL OR t.correction_reason <> c.reason "
+             "OR t.correction_raised_on IS NULL OR t.correction_raised_on <> c.raised")
     before = spark.sql(f"""
-        SELECT count(*) AS lines, coalesce(sum(c.correct_discount_ghs - t.discount_ghs), 0) AS change_ghs
+        SELECT count(*) AS lines,
+               sum(CASE WHEN t.discount_ghs <> c.correct_discount_ghs THEN 1 ELSE 0 END) AS discount_lines,
+               coalesce(sum(c.correct_discount_ghs - t.discount_ghs), 0) AS change_ghs
         FROM {K.T_ORDER_LINES} t JOIN kk_corrections c
           ON t.order_id = c.order_id AND t.line_no = c.line_no
-        WHERE t.discount_ghs <> c.correct_discount_ghs""").first()
+        WHERE {needs}""").first()
 
     spark.sql(f"""
         MERGE INTO {K.T_ORDER_LINES} t
         USING kk_corrections c
         ON t.order_id = c.order_id AND t.line_no = c.line_no
-        WHEN MATCHED AND t.discount_ghs <> c.correct_discount_ghs THEN UPDATE SET
+        WHEN MATCHED AND ({needs}) THEN UPDATE SET
             t.discount_ghs = c.correct_discount_ghs,
-            t.net_ghs = CAST(t.line_value_ghs - c.correct_discount_ghs AS DECIMAL(14,2))""")
+            t.net_ghs = CAST(t.line_value_ghs - c.correct_discount_ghs AS DECIMAL(14,2)),
+            t.correction_reason = c.reason,
+            t.correction_raised_on = c.raised""")
     snap, op, summ = K.last_snapshot(spark, K.T_ORDER_LINES)
-    log.step("merged", lines_changed=before["lines"], discount_added_ghs=str(before["change_ghs"]),
+    log.step("merged", lines_changed=before["lines"], discount_changed_lines=before["discount_lines"],
+             discount_added_ghs=str(before["change_ghs"]),
              snapshot_id=snap, operation=op)
 
 

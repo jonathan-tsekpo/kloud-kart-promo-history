@@ -1,0 +1,39 @@
+{
+  "job": "evolve_tables",
+  "copy": "history",
+  "scope": "all",
+  "started_utc": "2026-12-16T10:39:17.606001+00:00",
+  "status": "ok",
+  "steps": [
+    {
+      "step": "events evolved",
+      "seconds": 2.4,
+      "columns_added": [
+        "category"
+      ],
+      "partitioning_before": [
+        "months(event_ts)"
+      ],
+      "partitioning_now": [
+        "days(event_ts)"
+      ]
+    },
+    {
+      "step": "order_lines evolved",
+      "seconds": 0.2,
+      "columns_added": [
+        "category",
+        "correction_reason",
+        "correction_raised_on"
+      ],
+      "partitioning_before": [
+        "months(order_ts)"
+      ],
+      "partitioning_now": [
+        "days(order_ts)"
+      ]
+    }
+  ],
+  "finished_utc": "2026-12-16T10:39:20.166502+00:00",
+  "total_seconds": 2.6
+}

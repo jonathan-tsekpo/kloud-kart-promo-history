@@ -1,0 +1,30 @@
+{
+  "job": "apply_corrections",
+  "copy": "history",
+  "scope": "all",
+  "started_utc": "2026-12-16T10:55:11.613203+00:00",
+  "status": "ok",
+  "steps": [
+    {
+      "step": "checked list",
+      "seconds": 17.1,
+      "rows_in_file": 1891,
+      "repeated_rows_collapsed": 2,
+      "quarantined: no matching order line": 5,
+      "quarantined_total": 5,
+      "usable_lines": 1884,
+      "quarantined_pct": 0.26
+    },
+    {
+      "step": "merged",
+      "seconds": 17.9,
+      "lines_changed": 1884,
+      "discount_changed_lines": 0,
+      "discount_added_ghs": "0.00",
+      "snapshot_id": 6672330428863465651,
+      "operation": "overwrite"
+    }
+  ],
+  "finished_utc": "2026-12-16T10:55:46.644897+00:00",
+  "total_seconds": 35.0
+}

@@ -1,0 +1,197 @@
+{
+  "job": "run_all",
+  "copy": "history",
+  "scope": "2026-08",
+  "started_utc": "2026-12-16T10:43:58.481706+00:00",
+  "status": "ok",
+  "steps": [
+    {
+      "step": "START create_tables",
+      "seconds": 0.0
+    },
+    {
+      "step": "tables ready",
+      "seconds": 4.5,
+      "tables": [
+        "corrections_quarantine",
+        "events",
+        "order_lines",
+        "products",
+        "promo_performance",
+        "promotions",
+        "reconciliation"
+      ]
+    },
+    {
+      "step": "DONE create_tables",
+      "seconds": 0.0
+    },
+    {
+      "step": "START evolve_tables",
+      "seconds": 0.0
+    },
+    {
+      "step": "events evolved",
+      "seconds": 0.4,
+      "columns_added": [],
+      "partitioning_before": [
+        "days(event_ts)"
+      ],
+      "partitioning_now": [
+        "days(event_ts)"
+      ]
+    },
+    {
+      "step": "order_lines evolved",
+      "seconds": 0.2,
+      "columns_added": [],
+      "partitioning_before": [
+        "days(order_ts)"
+      ],
+      "partitioning_now": [
+        "days(order_ts)"
+      ]
+    },
+    {
+      "step": "DONE evolve_tables",
+      "seconds": 0.0
+    },
+    {
+      "step": "START load_reference",
+      "seconds": 0.0
+    },
+    {
+      "step": "products",
+      "seconds": 6.2,
+      "rows": 1200
+    },
+    {
+      "step": "promotions",
+      "seconds": 3.5,
+      "rows": 74,
+      "month_end": 13
+    },
+    {
+      "step": "DONE load_reference",
+      "seconds": 0.0
+    },
+    {
+      "step": "START load_order_lines",
+      "seconds": 0.0
+    },
+    {
+      "step": "prepared",
+      "seconds": 0.7,
+      "scope": "2026-08"
+    },
+    {
+      "step": "written",
+      "seconds": 24.7,
+      "snapshot_id": 1983311149843120502,
+      "operation": "overwrite",
+      "added_records": "261216",
+      "deleted_records": "261216",
+      "total_records": "5089479"
+    },
+    {
+      "step": "DONE load_order_lines",
+      "seconds": 0.0
+    },
+    {
+      "step": "START apply_corrections",
+      "seconds": 0.0
+    },
+    {
+      "step": "checked list",
+      "seconds": 13.7,
+      "rows_in_file": 1891,
+      "repeated_rows_collapsed": 2,
+      "quarantined: no matching order line": 5,
+      "quarantined_total": 5,
+      "usable_lines": 1884,
+      "quarantined_pct": 0.26
+    },
+    {
+      "step": "merged",
+      "seconds": 18.7,
+      "lines_changed": 0,
+      "discount_changed_lines": null,
+      "discount_added_ghs": "0.00",
+      "snapshot_id": 440891102962471237,
+      "operation": "overwrite"
+    },
+    {
+      "step": "DONE apply_corrections",
+      "seconds": 0.0
+    },
+    {
+      "step": "START load_events",
+      "seconds": 0.0
+    },
+    {
+      "step": "schemas checked",
+      "seconds": 1.0
+    },
+    {
+      "step": "event types checked",
+      "seconds": 1.9
+    },
+    {
+      "step": "written",
+      "seconds": 46.0,
+      "snapshot_id": 6256620908511872976,
+      "operation": "overwrite",
+      "added_records": "5517841",
+      "deleted_records": "5517841",
+      "total_records": "107493310",
+      "added_files": "31"
+    },
+    {
+      "step": "DONE load_events",
+      "seconds": 0.0
+    },
+    {
+      "step": "START build_promo_performance",
+      "seconds": 0.0
+    },
+    {
+      "step": "written",
+      "seconds": 50.7,
+      "promotions": 74,
+      "short_baseline": 0,
+      "month_end_flagged": 13
+    },
+    {
+      "step": "DONE build_promo_performance",
+      "seconds": 0.0
+    },
+    {
+      "step": "START reconcile",
+      "seconds": 0.0
+    },
+    {
+      "step": "order lines reconciled",
+      "seconds": 3.7,
+      "raw": 261216,
+      "curated": 261216
+    },
+    {
+      "step": "events reconciled",
+      "seconds": 7.1,
+      "raw": 5517841,
+      "curated": 5517841
+    },
+    {
+      "step": "corrections reconciled",
+      "seconds": 12.1,
+      "applied": 1884,
+      "quarantined": 5
+    },
+    {
+      "step": "DONE reconcile",
+      "seconds": 0.3
+    }
+  ],
+  "finished_utc": "2026-12-16T10:47:14.110563+00:00",
+  "total_seconds": 195.6
+}

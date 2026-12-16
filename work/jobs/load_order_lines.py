@@ -19,7 +19,7 @@ import kk_common as K  # noqa: E402
 def main(spark, args, log):
     root = K.data_root(args)
     raw = K.read_order_lines(spark, root)
-    clean = K.clean_order_lines(raw)
+    clean = K.clean_order_lines(raw, spark.table(K.T_PRODUCTS))
     if args.month:
         s, e = K.month_bounds(args.month)
         clean = clean.filter(K.ts_range("order_ts", s, e))

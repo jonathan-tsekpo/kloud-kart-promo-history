@@ -1,0 +1,165 @@
+{
+  "job": "run_all",
+  "copy": "dev",
+  "scope": "all",
+  "started_utc": "2026-12-16T09:41:47.966511+00:00",
+  "status": "ok",
+  "steps": [
+    {
+      "step": "START create_tables",
+      "seconds": 0.0
+    },
+    {
+      "step": "tables ready",
+      "seconds": 2.3,
+      "tables": [
+        "corrections_quarantine",
+        "events",
+        "order_lines",
+        "products",
+        "promotions",
+        "reconciliation"
+      ]
+    },
+    {
+      "step": "DONE create_tables",
+      "seconds": 0.0
+    },
+    {
+      "step": "START load_reference",
+      "seconds": 0.0
+    },
+    {
+      "step": "products",
+      "seconds": 3.5,
+      "rows": 1200
+    },
+    {
+      "step": "promotions",
+      "seconds": 1.9,
+      "rows": 74,
+      "month_end": 13
+    },
+    {
+      "step": "DONE load_reference",
+      "seconds": 0.0
+    },
+    {
+      "step": "START load_order_lines",
+      "seconds": 0.0
+    },
+    {
+      "step": "prepared",
+      "seconds": 0.4,
+      "scope": "all"
+    },
+    {
+      "step": "written",
+      "seconds": 4.4,
+      "snapshot_id": 1125273475850800840,
+      "operation": "overwrite",
+      "added_records": "101727",
+      "deleted_records": "101727",
+      "total_records": "101727"
+    },
+    {
+      "step": "DONE load_order_lines",
+      "seconds": 0.0
+    },
+    {
+      "step": "START apply_corrections",
+      "seconds": 0.0
+    },
+    {
+      "step": "checked list",
+      "seconds": 3.7,
+      "rows_in_file": 35,
+      "repeated_rows_collapsed": 2,
+      "quarantined: no matching order line": 5,
+      "quarantined_total": 5,
+      "usable_lines": 28,
+      "quarantined_pct": 14.29
+    },
+    {
+      "step": "merged",
+      "seconds": 4.6,
+      "lines_changed": 28,
+      "discount_added_ghs": "2209.00",
+      "snapshot_id": 827328245803642636,
+      "operation": "overwrite"
+    },
+    {
+      "step": "DONE apply_corrections",
+      "seconds": 0.0
+    },
+    {
+      "step": "START load_events",
+      "seconds": 0.0
+    },
+    {
+      "step": "schemas checked",
+      "seconds": 38.3
+    },
+    {
+      "step": "event types checked",
+      "seconds": 8.1
+    },
+    {
+      "step": "written",
+      "seconds": 19.9,
+      "snapshot_id": 9094184620582260556,
+      "operation": "overwrite",
+      "added_records": "2156785",
+      "deleted_records": null,
+      "total_records": "2156785",
+      "added_files": "24"
+    },
+    {
+      "step": "DONE load_events",
+      "seconds": 0.0
+    },
+    {
+      "step": "START build_promo_performance",
+      "seconds": 0.0
+    },
+    {
+      "step": "written",
+      "seconds": 14.9,
+      "promotions": 74,
+      "short_baseline": 0,
+      "month_end_flagged": 13
+    },
+    {
+      "step": "DONE build_promo_performance",
+      "seconds": 0.0
+    },
+    {
+      "step": "START reconcile",
+      "seconds": 0.0
+    },
+    {
+      "step": "order lines reconciled",
+      "seconds": 1.3,
+      "raw": 106023,
+      "curated": 101727
+    },
+    {
+      "step": "events reconciled",
+      "seconds": 42.3,
+      "raw": 2165073,
+      "curated": 2156785
+    },
+    {
+      "step": "corrections reconciled",
+      "seconds": 3.2,
+      "applied": 28,
+      "quarantined": 5
+    },
+    {
+      "step": "DONE reconcile",
+      "seconds": 0.2
+    }
+  ],
+  "finished_utc": "2026-12-16T09:44:17.027093+00:00",
+  "total_seconds": 149.1
+}

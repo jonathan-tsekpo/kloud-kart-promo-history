@@ -26,7 +26,7 @@ def main(spark, args, log):
     K.check_event_types(raw)
     log.step("event types checked")
 
-    clean = K.clean_events(raw, args.month)
+    clean = K.clean_events(raw, args.month, spark.table(K.T_PRODUCTS))
     K.overwrite_scope(clean, K.T_EVENTS, args.month, "event_ts")
     snap, op, summ = K.last_snapshot(spark, K.T_EVENTS)
     log.step("written", snapshot_id=snap, operation=op,

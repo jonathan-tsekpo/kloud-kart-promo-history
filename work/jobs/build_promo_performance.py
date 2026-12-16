@@ -59,7 +59,8 @@ def build(spark, promos, products, order_lines, events):
     w = windows(spark, promos).cache()
     cat = F.broadcast(products.select("product_id", "category"))
 
-    ol = in_window(order_lines.join(cat, "product_id", "left"), "order_ts", "order_date", w)
+    # category from the catalogue for every row (older rows have category null in the tables)
+    ol = in_window(order_lines.drop("category").join(cat, "product_id", "left"), "order_ts", "order_date", w)
     sale = F.col("is_sale") & ~F.col("is_free_gift")
     o = ol.groupBy("w_code", "kind", "w_date").agg(
         F.countDistinct(F.when(sale, F.col("order_id"))).alias("orders"),
@@ -69,7 +70,7 @@ def build(spark, promos, products, order_lines, events):
         F.sum(F.when(F.col("status") == "pending", 1).otherwise(0)).alias("pending_lines"),
         F.count("*").alias("all_lines"))
 
-    ev = in_window(events.join(cat, "product_id", "left"), "event_ts", "event_date", w)
+    ev = in_window(events.drop("category").join(cat, "product_id", "left"), "event_ts", "event_date", w)
     e = ev.groupBy("w_code", "kind", "w_date").agg(
         F.sum(F.when(F.col("event_type") == "view", 1).otherwise(0)).alias("views"),
         F.sum(F.when(F.col("event_type") == "add_to_cart", 1).otherwise(0)).alias("add_to_cart"),

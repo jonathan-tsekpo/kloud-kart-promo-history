@@ -269,8 +269,10 @@ def read_order_lines(spark, root):
     return df
 
 
-def clean_order_lines(raw):
-    """Apply the decided rules: latest export wins (F-01), window filter, derived columns."""
+def clean_order_lines(raw, products=None):
+    """Apply the decided rules: latest export wins (F-01), window filter, derived columns.
+    products (product_id, category) fills the category column (mid-lab change); without it
+    category is null. Correction columns start empty; apply_corrections.py fills them."""
     from pyspark.sql import Window
     w = Window.partitionBy("order_id", "line_no").orderBy(F.desc("exported_at"), F.desc("source_file"))
     return (raw
@@ -288,10 +290,22 @@ def clean_order_lines(raw):
                         (F.col("line_value_ghs") - F.col("discount_ghs")).cast(T.DecimalType(14, 2)))
             .withColumn("is_free_gift", F.coalesce(F.col("promo_code") == FREE_GIFT_CODE, F.lit(False)))
             .withColumn("is_sale", F.col("status") == "delivered")          # F-05
+            .transform(lambda df: _with_category(df, products))
+            .withColumn("correction_reason", F.lit(None).cast("string"))
+            .withColumn("correction_raised_on", F.lit(None).cast("date"))
             .select("order_id", "line_no", "customer_id", "product_id", "quantity",
                     "unit_price_ghs", "discount_ghs", "line_value_ghs", "net_ghs",
                     "promo_code", "is_free_gift", "order_ts", "order_date", "channel", "city",
-                    "status", "is_sale", "exported_at", "export_date", "source_layout"))
+                    "status", "is_sale", "exported_at", "export_date", "source_layout",
+                    "category", "correction_reason", "correction_raised_on"))
+
+
+def _with_category(df, products):
+    """Add the product's category (null for products not in the catalogue / no product)."""
+    if products is None:
+        return df.withColumn("category", F.lit(None).cast("string"))
+    cats = F.broadcast(products.select("product_id", "category"))
+    return df.join(cats, "product_id", "left")
 
 
 def event_files(root, month=None):
@@ -365,8 +379,9 @@ def check_event_types(df):
                            "a new name would silently drop out of the funnel. Nothing was written.")
 
 
-def clean_events(raw, month=None):
-    """Keep one copy per event_id (F-03), keep events inside the window (F-14) / month."""
+def clean_events(raw, month=None, products=None):
+    """Keep one copy per event_id (F-03), keep events inside the window (F-14) / month.
+    products fills the category column (mid-lab change); search events have no product."""
     from pyspark.sql import Window
     w = Window.partitionBy("event_id").orderBy(F.col("ingest_date").asc_nulls_first(),
                                                F.col("source_file"))
@@ -376,7 +391,8 @@ def clean_events(raw, month=None):
     if month:
         s, e = month_bounds(month)
         df = df.filter(ts_range("event_ts", s, e))
-    return df.withColumn("event_date", F.to_date("event_ts")).drop("source_file")
+    return (df.withColumn("event_date", F.to_date("event_ts")).drop("source_file")
+            .transform(lambda d: _with_category(d, products)))
 
 
 # ------------------------------------------------------------------ Iceberg helpers
