@@ -1,0 +1,17 @@
+# Secrets: never commit (your own token and cohort live here)
+.env
+
+# Python caches
+__pycache__/
+*.pyc
+
+# Diagnosis trial runs on the 2% dev sample (figures are not Kloud Kart's real numbers)
+work/diagnosis/out/dev/
+
+# Analyst baseline output written by the pandas container
+work/baseline_report.csv
+
+# Editor / OS clutter
+.ipynb_checkpoints/
+.DS_Store
+Thumbs.db

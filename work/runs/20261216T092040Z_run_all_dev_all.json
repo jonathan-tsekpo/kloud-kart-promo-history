@@ -1,0 +1,87 @@
+{
+  "job": "run_all",
+  "copy": "dev",
+  "scope": "all",
+  "started_utc": "2026-12-16T09:20:40.134442+00:00",
+  "status": "failed",
+  "steps": [
+    {
+      "step": "START create_tables",
+      "seconds": 0.0
+    },
+    {
+      "step": "tables ready",
+      "seconds": 2.4,
+      "tables": [
+        "corrections_quarantine",
+        "events",
+        "order_lines",
+        "products",
+        "promotions",
+        "reconciliation"
+      ]
+    },
+    {
+      "step": "DONE create_tables",
+      "seconds": 0.0
+    },
+    {
+      "step": "START load_reference",
+      "seconds": 0.0
+    },
+    {
+      "step": "products",
+      "seconds": 3.4,
+      "rows": 1200
+    },
+    {
+      "step": "promotions",
+      "seconds": 2.2,
+      "rows": 74,
+      "month_end": 13
+    },
+    {
+      "step": "DONE load_reference",
+      "seconds": 0.0
+    },
+    {
+      "step": "START load_order_lines",
+      "seconds": 0.0
+    },
+    {
+      "step": "prepared",
+      "seconds": 0.4,
+      "scope": "all"
+    },
+    {
+      "step": "written",
+      "seconds": 4.0,
+      "snapshot_id": 4064791070216810992,
+      "operation": "overwrite",
+      "added_records": "101727",
+      "deleted_records": null,
+      "total_records": "101727"
+    },
+    {
+      "step": "DONE load_order_lines",
+      "seconds": 0.0
+    },
+    {
+      "step": "START apply_corrections",
+      "seconds": 0.0
+    },
+    {
+      "step": "checked list",
+      "seconds": 3.6,
+      "rows_in_file": 35,
+      "repeated_rows_collapsed": 2,
+      "quarantined: no matching order line": 5,
+      "quarantined_total": 5,
+      "usable_lines": 28,
+      "quarantined_pct": 14.29
+    }
+  ],
+  "finished_utc": "2026-12-16T09:20:57.407272+00:00",
+  "total_seconds": 17.3,
+  "error": "STOPPED: 5 of 35 corrections (14.29%) cannot be applied; the limit is 1.0%. No correction was applied. See lake.kk.corrections_quarantine."
+}

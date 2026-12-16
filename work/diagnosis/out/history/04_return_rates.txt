@@ -1,0 +1,91 @@
+Return / cancel / pending rates, /home/jovyan/data/history  (Spark 4.1.2)
+  order lines after de-duplication (latest export wins): 5,089,479
+
+==============================================================================
+A. By promo code on the line
+==============================================================================
+  code_group | lines | returned_pct | cancelled_pct | pending_pct | delivered_pct | returned_value_pct
+  FREEGIFT | 10773 | 2.96 | 5.5 | 11.56 | 79.98 | null
+  calendar promo | 314524 | 3.06 | 5.29 | 12.4 | 79.25 | 2.86
+  no code | 4764182 | 3.12 | 5.35 | 10.79 | 80.74 | 2.92
+  Same, split by layout (old / new platform):
+  layout | code_group | lines | returned_pct | cancelled_pct | pending_pct | delivered_pct | returned_value_pct
+  new | FREEGIFT | 7234 | 2.96 | 5.65 | 10.89 | 80.49 | null
+  new | calendar promo | 217486 | 3.14 | 5.32 | 11.18 | 80.35 | 3.03
+  new | no code | 3269987 | 3.12 | 5.35 | 10.65 | 80.88 | 3.02
+  old | FREEGIFT | 3539 | 2.97 | 5.2 | 12.91 | 78.92 | null
+  old | calendar promo | 97038 | 2.87 | 5.23 | 15.11 | 76.79 | 1.93
+  old | no code | 1494195 | 3.11 | 5.36 | 11.09 | 80.45 | 2.72
+
+==============================================================================
+B. By order time: inside a promo window or not
+==============================================================================
+  Lines falling in more than one promo window (overlap check):
+  lines_in_2plus_windows
+  0
+  time_group | lines | returned_pct | cancelled_pct | pending_pct | delivered_pct | returned_value_pct
+  in window, other category | 20113 | 3.09 | 5.93 | 8.61 | 82.37 | 2.01
+  in window, promo category | 332742 | 3.1 | 5.31 | 12.05 | 79.54 | 3.14
+  outside every window | 4736624 | 3.11 | 5.35 | 10.82 | 80.72 | 2.91
+  In-window lines: with vs without a promo code:
+  has_code | lines | returned_pct | cancelled_pct | pending_pct | delivered_pct | returned_value_pct
+  False | 51119 | 3.16 | 5.22 | 12.18 | 79.44 | 3.71
+  True | 281623 | 3.09 | 5.33 | 12.02 | 79.56 | 3.00
+
+==============================================================================
+C. Pending by day of month (pending = ordered close to the export?)
+==============================================================================
+  part_of_month | lines | pending_pct
+  last 7 days of month | 1158994 | 47.74
+  rest of month | 3930485 | 0.02
+  days_to_month_end | lines | pending_pct
+  0 | 159233 | 67.38
+  1 | 174903 | 66.74
+  2 | 174206 | 62.8
+  3 | 168154 | 67.21
+  4 | 159705 | 66.94
+  5 | 156710 | 0.0
+  6 | 166083 | 0.0
+  7 | 164908 | 0.0
+  8 | 169753 | 0.0
+  9 | 175956 | 0.0
+  10 | 170984 | 0.0
+  11 | 173859 | 0.0
+  12 | 159051 | 0.0
+  13 | 166344 | 0.0
+  14 | 183207 | 0.0
+  15 | 158384 | 0.0
+  16 | 177652 | 0.0
+  17 | 176400 | 0.0
+  18 | 160473 | 0.0
+  19 | 168417 | 0.0
+  20 | 177499 | 0.0
+  21 | 160684 | 0.0
+  22 | 160405 | 0.0
+  23 | 168618 | 0.0
+  24 | 163131 | 0.0
+  25 | 157900 | 0.0
+  26 | 165222 | 0.0
+  27 | 163319 | 0.05
+  28 | 163161 | 0.0
+  29 | 149461 | 0.18
+  30 | 95697 | 0.4
+  Promo windows that fall in the last 7 days of a month:
+  w_code | w_category | starts | days_to_month_end
+  BLACKFRI24 | ALL | 2024-11-29 00:00:00 | 1
+  FS2501C | Fashion | 2025-01-29 19:00:00 | 2
+  FS2502C | Groceries | 2025-02-22 21:00:00 | 6
+  FS2503C | Phones and Accessories | 2025-03-29 19:00:00 | 2
+  FS2506C | Groceries | 2025-06-29 18:00:00 | 1
+  FS2509B | Fashion | 2025-09-25 21:00:00 | 5
+  FS2509C | Appliances | 2025-09-28 18:00:00 | 2
+  FS2510C | Groceries | 2025-10-31 18:00:00 | 0
+  BLACKFRI25 | ALL | 2025-11-28 00:00:00 | 2
+  FS2512C | Appliances | 2025-12-30 18:00:00 | 1
+  FS2601C | Appliances | 2026-01-28 10:00:00 | 3
+  FS2602B | Groceries | 2026-02-22 20:00:00 | 6
+  FS2602C | Appliances | 2026-02-25 18:00:00 | 3
+  FS2603B | Groceries | 2026-03-28 20:00:00 | 3
+  FS2603C | Phones and Accessories | 2026-03-30 18:00:00 | 1
+  FS2606C | Appliances | 2026-06-24 20:00:00 | 6
+  FS2608C | Groceries | 2026-08-27 10:00:00 | 4

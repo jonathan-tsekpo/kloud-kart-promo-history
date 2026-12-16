@@ -1,0 +1,62 @@
+"""
+Table maintenance for the two big curated tables, with before/after evidence:
+
+1. Compaction    (rewrite_data_files)  - many small files -> fewer target-size files
+2. Snapshot expiry (expire_snapshots)  - keep the last RETAIN_LAST snapshots and
+                                          anything newer than EXPIRE_DAYS
+3. Orphan clean-up (remove_orphan_files) - files no snapshot points to, e.g. left
+                                          by a killed write; only files older than
+                                          --orphan-hours (default 24) are deleted
+
+Run it only when no other job is writing (the "lake" catalog is a file-system
+catalog: not safe for concurrent writers).
+
+    docker compose exec spark spark-submit /home/jovyan/work/jobs/maintain_tables.py --copy dev
+    docker compose exec spark spark-submit /home/jovyan/work/jobs/maintain_tables.py --copy dev --orphan-hours 1
+"""
+import datetime as dt
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import kk_common as K  # noqa: E402
+
+TABLES = [K.T_EVENTS, K.T_ORDER_LINES]
+RETAIN_LAST = 10      # keep enough history for time travel (corrections before/after)
+EXPIRE_DAYS = 7
+
+
+def stats(spark, t):
+    f = spark.sql(f"SELECT count(*) AS files, coalesce(sum(file_size_in_bytes), 0) AS bytes, "
+                  f"coalesce(avg(file_size_in_bytes), 0) AS avg_bytes FROM {t}.files").first()
+    s = spark.sql(f"SELECT count(*) AS n FROM {t}.snapshots").first()
+    return {"data_files": f["files"], "mb": round(f["bytes"] / 1e6, 1),
+            "avg_file_mb": round(f["avg_bytes"] / 1e6, 2), "snapshots": s["n"]}
+
+
+def main(spark, args, log):
+    now = dt.datetime.now(dt.timezone.utc)
+    expire_before = (now - dt.timedelta(days=EXPIRE_DAYS)).strftime("%Y-%m-%d %H:%M:%S")
+    orphan_before = (now - dt.timedelta(hours=args.orphan_hours)).strftime("%Y-%m-%d %H:%M:%S")
+    for t in TABLES:
+        ident = t.split(".", 1)[1]          # "kk.events" (procedures take the name without catalog)
+        log.step(f"{ident} before", **stats(spark, t))
+
+        r = spark.sql(f"CALL lake.system.rewrite_data_files(table => '{ident}')").first()
+        log.step(f"{ident} compacted", rewritten_files=r["rewritten_data_files_count"],
+                 added_files=r["added_data_files_count"])
+
+        r = spark.sql(f"CALL lake.system.expire_snapshots(table => '{ident}', "
+                      f"older_than => TIMESTAMP '{expire_before}', retain_last => {RETAIN_LAST})").first()
+        log.step(f"{ident} snapshots expired", deleted_data_files=r["deleted_data_files_count"],
+                 deleted_manifest_files=r["deleted_manifest_files_count"])
+
+        orphans = spark.sql(f"CALL lake.system.remove_orphan_files(table => '{ident}', "
+                            f"older_than => TIMESTAMP '{orphan_before}')").collect()
+        log.step(f"{ident} orphans removed", files=len(orphans))
+
+        log.step(f"{ident} after", **stats(spark, t))
+
+
+if __name__ == "__main__":
+    K.run_job("maintain_tables", main)

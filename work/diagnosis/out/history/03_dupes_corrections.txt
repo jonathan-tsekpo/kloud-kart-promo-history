@@ -1,0 +1,51 @@
+Duplicates and corrections, /home/jovyan/data/history  (Spark 4.1.2)
+
+==============================================================================
+1. Re-exported lines: status in the FIRST export -> status in the LATEST export
+==============================================================================
+  first_file | latest_file | count
+  2025-12-02 | 2026-01-05 | 220811
+  first_status | latest_status | count
+  cancelled | cancelled | 11461
+  delivered | delivered | 171811
+  pending | cancelled | 1751
+  pending | delivered | 28123
+  pending | returned | 1138
+  returned | returned | 6527
+  Days between order_ts and the first export, for lines whose status changed:
+  days_old_at_first_export | count
+  1 | 49
+  2 | 3942
+  3 | 5471
+  4 | 12528
+  5 | 4779
+  6 | 4243
+  Copies with the SAME exported_at (would make 'latest wins' ambiguous):
+  ties
+  0
+
+==============================================================================
+2. Finance corrections vs zero-discount app promo lines
+==============================================================================
+  in_both | zero_line_not_corrected | corrected_not_zero_line
+  1884 | 0 | 0
+  Discount added, counted ONCE per corrected line, by status of the line:
+  status | lines | discount_added_ghs | line_value_ghs | median_new_disc_share
+  cancelled | 116 | 10542.95 | 42170.52 | 0.2500
+  delivered | 1693 | 307125.81 | 1228485.46 | 0.2500
+  returned | 75 | 29913.75 | 119654.17 | 0.2500
+  total_once_ghs
+  347582.51
+  total_if_applied_per_row_ghs
+  347812.51
+
+==============================================================================
+3. Is Finance's corrected discount what the promotion promised?
+==============================================================================
+  expected = quantity * unit_price * discount_pct / 100 of the line's own promo code
+  promo_code | pct | lines | equal_to_promo | median_corrected_share | total_over_promo_ghs
+  FS2603A | 25.0 | 1884 | 1882 | 0.2500 | -0.1299999999986099
+  The same promo codes on OTHER channels/lines (discount actually recorded):
+  promo_code | channel | lines | median_share
+  FS2603A | web | 2087 | 0.2500
+  FS2603A | whatsapp | 407 | 0.2500

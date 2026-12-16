@@ -1,0 +1,87 @@
+{
+  "job": "run_all",
+  "copy": "dev",
+  "scope": "all",
+  "started_utc": "2026-12-16T09:27:52.510084+00:00",
+  "status": "failed",
+  "steps": [
+    {
+      "step": "START create_tables",
+      "seconds": 0.0
+    },
+    {
+      "step": "tables ready",
+      "seconds": 2.0,
+      "tables": [
+        "corrections_quarantine",
+        "events",
+        "order_lines",
+        "products",
+        "promotions",
+        "reconciliation"
+      ]
+    },
+    {
+      "step": "DONE create_tables",
+      "seconds": 0.0
+    },
+    {
+      "step": "START load_reference",
+      "seconds": 0.0
+    },
+    {
+      "step": "products",
+      "seconds": 3.2,
+      "rows": 1200
+    },
+    {
+      "step": "promotions",
+      "seconds": 1.7,
+      "rows": 74,
+      "month_end": 13
+    },
+    {
+      "step": "DONE load_reference",
+      "seconds": 0.0
+    },
+    {
+      "step": "START load_order_lines",
+      "seconds": 0.0
+    },
+    {
+      "step": "prepared",
+      "seconds": 0.3,
+      "scope": "all"
+    },
+    {
+      "step": "written",
+      "seconds": 4.2,
+      "snapshot_id": 4863953219024151678,
+      "operation": "overwrite",
+      "added_records": "101727",
+      "deleted_records": "101727",
+      "total_records": "101727"
+    },
+    {
+      "step": "DONE load_order_lines",
+      "seconds": 0.0
+    },
+    {
+      "step": "START apply_corrections",
+      "seconds": 0.0
+    },
+    {
+      "step": "checked list",
+      "seconds": 2.9,
+      "rows_in_file": 35,
+      "repeated_rows_collapsed": 2,
+      "quarantined: no matching order line": 5,
+      "quarantined_total": 5,
+      "usable_lines": 28,
+      "quarantined_pct": 14.29
+    }
+  ],
+  "finished_utc": "2026-12-16T09:28:08.864341+00:00",
+  "total_seconds": 16.4,
+  "error": "Py4JJavaError('An error occurred while calling o38.sql.\\n', JavaObject id=o550)"
+}

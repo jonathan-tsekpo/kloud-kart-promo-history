@@ -1,0 +1,285 @@
+Cross-check of /home/jovyan/data/history  (Spark 4.1.2, session time zone UTC)
+
+==============================================================================
+A1. Purchase events vs orders, joined on order_id
+==============================================================================
+  c_layout | purchase_events | no_order_id | distinct_order_ids
+  new | 3437401 | 0 | 1943332
+  old | 1672489 | 0 | 950878
+  Purchase-event order_ids with no order line, per click layout:
+  c_layout | count
+  Orders with no purchase event, per order layout and order month:
+  layout | m | count
+  Purchase events per order_id (distribution):
+  events_per_order | count
+  1 | 1353160
+  2 | 1026733
+  3 | 386703
+  4 | 102551
+  5 | 19243
+  6 | 4790
+  7 | 484
+  8 | 438
+  9 | 8
+  10 | 84
+  11 | 2
+  12 | 13
+  14 | 1
+  Order lines per order_id (distribution):
+  lines_per_order | count
+  1 | 1358655
+  2 | 1025328
+  3 | 388310
+  4 | 98816
+  5 | 19325
+  6 | 3196
+  7 | 485
+  8 | 83
+  9 | 8
+  10 | 2
+  11 | 2
+
+==============================================================================
+A2. Time gap order_ts - purchase event_ts, in minutes (time zone check)
+==============================================================================
+  layout | c_layout | orders | p05 | median | p95 | min | max
+  new | new | 1943332 | 0.2 | 0.8 | 60.88333333333333 | 0.08333333333333333 | 60.983333333333334
+  new | old | 44139 | 0.23333333333333334 | 0.9333333333333333 | 60.93333333333333 | 0.08333333333333333 | 60.983333333333334
+  old | old | 906739 | 0.18333333333333332 | 0.7666666666666667 | 60.85 | 0.08333333333333333 | 60.983333333333334
+  Median gap per order month:
+  m | layout | c_layout | orders | median_gap_min
+  2024-10 | old | old | 86520 | 0.6666666666666666
+  2024-11 | old | old | 92356 | 0.6666666666666666
+  2024-12 | old | old | 134786 | 0.6666666666666666
+  2025-01 | old | old | 89210 | 0.6666666666666666
+  2025-02 | old | old | 89125 | 0.6666666666666666
+  2025-03 | old | old | 101155 | 0.9166666666666666
+  2025-04 | old | old | 101033 | 0.9333333333333333
+  2025-05 | old | old | 107203 | 0.9166666666666666
+  2025-06 | old | old | 105311 | 0.9333333333333333
+  2025-07 | new | old | 44139 | 0.9333333333333333
+  2025-07 | old | old | 40 | 60.7
+  2025-07 | new | new | 61215 | 0.9166666666666666
+  2025-08 | new | new | 115663 | 0.9166666666666666
+  2025-09 | new | new | 113117 | 0.9333333333333333
+  2025-10 | new | new | 120405 | 0.9166666666666666
+  2025-11 | new | new | 125207 | 0.9166666666666666
+  2025-12 | new | new | 182557 | 0.9166666666666666
+  2026-01 | new | new | 120595 | 0.9166666666666666
+  2026-02 | new | new | 119174 | 0.9166666666666666
+  2026-03 | new | new | 133073 | 0.9333333333333333
+  2026-04 | new | new | 133592 | 0.9333333333333333
+  2026-05 | new | new | 140659 | 0.6666666666666666
+  2026-06 | new | new | 137345 | 0.6666666666666666
+  2026-07 | new | new | 145835 | 0.6666666666666666
+  2026-08 | new | new | 148776 | 0.6666666666666666
+  2026-09 | new | new | 146119 | 0.6666666666666666
+  Gap rounded to whole hours (all months):
+  layout | c_layout | gap_hours | count
+  new | new | 0.0 | 1416686
+  new | new | 1.0 | 526646
+  new | old | 0.0 | 25068
+  new | old | 1.0 | 19071
+  old | old | 0.0 | 727835
+  old | old | 1.0 | 178904
+
+==============================================================================
+A3. customer_id: orders vs clickstream for the same order
+==============================================================================
+  layout | c_layout | orders | click_cust_null | equal_as_text | equal_digits_only
+  new | new | 1943332 | 0 | 0 | 1943332
+  new | old | 44139 | 0 | 0 | 44139
+  old | old | 906739 | 0 | 906739 | 906739
+  Letter prefix shapes of order customer_id in the new layout:
+  prefix | count
+  C | 3715518
+
+==============================================================================
+B1. Clickstream: duplicated event_ids (new layout) -- same content?
+==============================================================================
+  dup_ids | identical | in_different_files | different_ingest_date
+  429495 | 429495 | 429495 | 429495
+  event_type | count
+  view | 321591
+  add_to_cart | 44021
+  search | 26808
+  purchase | 20411
+  wishlist | 16664
+  Duplicated ids per event month:
+  m | count
+  2026-02 | 858990
+
+==============================================================================
+C1. Orders: zero price vs promo code not in calendar
+==============================================================================
+  layout | price_zero | promo | count
+  new | False | in calendar | 244601
+  new | False | no code | 3462819
+  new | True | NOT in calendar | 8098
+  old | False | in calendar | 97038
+  old | False | no code | 1494195
+  old | True | NOT in calendar | 3539
+  promo_code values NOT in the calendar:
+  promo_code | rows | price_zero
+  FREEGIFT | 11637 | 11637
+  Zero-price lines: does the same product sell at a non-zero price elsewhere?
+  also_paid | count
+  True | 288
+
+==============================================================================
+C2. Promo lines: is the discount recorded? (by layout x channel)
+==============================================================================
+  layout | channel | promo_lines | discount_zero | median_disc_share | median_promo_pct
+  new | app | 104843 | 1884 | 0.20000888928396818000000000 | 20.0
+  new | web | 115543 | 0 | 0.20001492648705127000000000 | 20.0
+  new | whatsapp | 24215 | 0 | 0.20001492648705127000000000 | 20.0
+  old | app | 41696 | 0 | 0.20001492648705127000000000 | 20.0
+  old | web | 45649 | 0 | 0.20001492648705127000000000 | 20.0
+  old | whatsapp | 9693 | 0 | 0.20001492648705127000000000 | 20.0
+  Same, by order month (new layout, app channel only):
+  m | promo_lines | discount_zero
+  2025-07 | 5212 | 0
+  2025-08 | 5297 | 0
+  2025-09 | 4399 | 0
+  2025-10 | 5431 | 0
+  2025-11 | 23044 | 0
+  2025-12 | 7269 | 0
+  2026-01 | 4826 | 0
+  2026-02 | 5197 | 0
+  2026-03 | 6129 | 1884
+  2026-04 | 6335 | 0
+  2026-05 | 6354 | 0
+  2026-06 | 5887 | 0
+  2026-07 | 6388 | 0
+  2026-08 | 6726 | 0
+  2026-09 | 6349 | 0
+  Non-promo lines with a non-zero discount, by layout x channel:
+  layout | channel | lines | discount_gt_0
+  new | app | 1488447 | 0
+  new | web | 1626664 | 0
+  new | whatsapp | 347708 | 0
+  old | app | 642833 | 0
+  old | web | 700831 | 0
+  old | whatsapp | 150531 | 0
+
+==============================================================================
+D1. Finance corrections, by reason
+==============================================================================
+  reason | id_shape | rows | matched | new_layout | app | has_promo | disc_now_zero | total_change_ghs | new_disc_gt_line
+  customer complaint refund | AA-99999999 | 5 | 0 | 0 | 0 | 0 | 0 | null | 0
+  promo discount not recorded on app orders | AA-9999999 | 1886 | 1886 | 1886 | 1886 | 1886 | 1886 | 347812.51 | 0
+  Status of matched corrected lines:
+  reason | status | count
+  promo discount not recorded on app orders | delivered | 1695
+  promo discount not recorded on app orders | cancelled | 116
+  promo discount not recorded on app orders | returned | 75
+  Unmatched ids (8 digits): would dropping the first or last digit match an order?
+  drop_first_digit: 2 of 5 would match
+  drop_last_digit: 0 of 5 would match
+  Duplicate correction rows (same key twice): reason and whether identical:
+  reason | reasons | count
+  promo discount not recorded on app orders | 1 | 2
+  How many app-channel promo lines in the new layout have discount 0,
+  compared with the corrections Finance raised for that reason:
+  app_promo_lines | discount_zero
+  96440 | 5003
+
+==============================================================================
+E1. Null / odd values in clickstream
+==============================================================================
+  c_layout | event_type | rows | cust_null | cust_le_0 | product_null | has_order_id | price_zero
+  new | add_to_cart | 7415279 | 0 | 1592460 | 0 | 0 | 6855
+  old | cart_add | 3610649 | 774823 | 0 | 0 | 0 | 3918
+  old | page_view | 26462803 | 8837903 | 0 | 0 | 0 | 10117
+  new | purchase | 3437401 | 0 | 0 | 0 | 3437401 | 6855
+  old | purchase | 1672489 | 0 | 0 | 0 | 1672489 | 3918
+  new | search | 4541088 | 0 | 1818101 | 4541088 | 0 | 0
+  old | search | 2210237 | 882479 | 0 | 2210237 | 0 | 0
+  new | view | 54353439 | 0 | 18178365 | 0 | 0 | 17725
+  new | wishlist | 2837937 | 0 | 1136823 | 0 | 0 | 0
+  old | wishlist | 1382066 | 553418 | 0 | 0 | 0 | 0
+  app_version null by device (new layout):
+  device | rows | app_version_null
+  android | 31425465 | 0
+  desktop | 12611644 | 12611644
+  mobile_web | 20224100 | 20224100
+  ios | 8323935 | 0
+  device values per layout:
+  c_layout | device | count
+  new | android | 31425465
+  old | android | 15300629
+  new | desktop | 12611644
+  old | desktop | 6146360
+  new | ios | 8323935
+  old | ios | 4048311
+  new | mobile_web | 20224100
+  old | mobile_web | 9842944
+
+==============================================================================
+G1. The switch-over: 2025-07-08 .. 2025-07-17
+==============================================================================
+  day | old | new | orders
+  2025-07-08 | 119379 | null | 3249
+  2025-07-09 | 205246 | null | 5470
+  2025-07-10 | 122314 | null | 3284
+  2025-07-11 | 233231 | null | 5925
+  2025-07-12 | 258 | null | 36
+  2025-07-13 | null | 87 | null
+  2025-07-14 | null | 120246 | 3300
+  2025-07-15 | null | 119469 | 3174
+  2025-07-16 | null | 122287 | 3312
+  2025-07-17 | null | 123454 | 3403
+  Promotions touching 2025-07-08 .. 2025-07-17:
+  promo_code | category | discount_pct | starts_at_local | ends_at_local
+  FS2507B | Fashion | 10 | 2025-07-09 12:00 | 2025-07-09 14:00
+  FS2507C | Appliances | 20 | 2025-07-11 12:00 | 2025-07-11 14:00
+
+==============================================================================
+G2. Promotions: the long ones and the ALL ones
+==============================================================================
+  promo_code | promo_name | category | discount_pct | starts_at_local | ends_at_local | minutes
+  BLACKFRI24 | Black Friday | ALL | 20 | 2024-11-29 00:00 | 2024-11-30 00:00 | 1440.0
+  BLACKFRI25 | Black Friday | ALL | 20 | 2025-11-28 00:00 | 2025-11-29 00:00 | 1440.0
+
+==============================================================================
+G3. Busiest clickstream days and whether a promotion starts that day
+==============================================================================
+  day | count | promos | start_hour
+  2025-11-28 | 381656 | BLACKFRI25 | 0
+  2025-12-17 | 371097 | FS2512B | 12
+  2025-12-03 | 367800 | FS2512A | 20
+  2026-09-19 | 329900 | FS2609B | 21
+  2026-08-08 | 319192 | FS2608A | 12
+  2026-07-11 | 312374 | FS2607A | 10
+  2026-09-04 | 310029 | FS2609A | 10
+  2026-05-23 | 305926 | FS2605B | 12
+  2026-08-14 | 305114 | FS2608B | 12
+  2026-07-17 | 304197 | FS2607C | 12
+  2026-04-11 | 294918 | FS2604C | 21
+  2026-03-28 | 292698 | FS2603B | 20
+  2026-02-12 | 290543 | null | null
+  2026-05-15 | 290079 | FS2605A | 12
+  2026-02-11 | 284580 | null | null
+  2026-02-10 | 283530 | null | null
+  2026-04-10 | 282315 | FS2604B | 10
+  2026-08-27 | 280679 | FS2608C | 10
+  2024-11-29 | 277967 | BLACKFRI24 | 0
+  2024-12-11 | 272333 | FS2412C | 10
+  2024-12-03 | 266530 | FS2412A | 20
+  2025-12-20 | 264260 | null | null
+  2026-06-24 | 262798 | FS2606C | 20
+  2025-12-13 | 262146 | null | null
+  2025-12-06 | 259833 | null | null
+  ... more than 25 rows, truncated
+  Average events per day: promo-start days vs other days:
+  promo_day | days | avg_events
+  True | 74 | 236015.0
+  False | 658 | 137475.0
+
+==============================================================================
+G4. Events dated after 2026-09-30
+==============================================================================
+  c_layout | day | ingest_date | rows | first | last
+  new | 2026-10-01 | 2026-10-02 | 8 | 2026-10-01 00:02:15 | 2026-10-01 00:13:56
+  new | 2026-10-01 | 2026-10-01 | 457 | 2026-10-01 00:00:01 | 2026-10-01 00:25:20
+  new | 2026-10-01 | 2026-10-03 | 5 | 2026-10-01 00:00:38 | 2026-10-01 00:15:33
