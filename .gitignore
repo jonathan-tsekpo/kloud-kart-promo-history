@@ -15,3 +15,6 @@ work/baseline_report.csv
 .ipynb_checkpoints/
 .DS_Store
 Thumbs.db
+
+# DuckDB installed for the laptop container (pip --target), not our code
+work/.pylib/
