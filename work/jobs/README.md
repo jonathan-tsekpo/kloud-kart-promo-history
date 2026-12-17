@@ -57,6 +57,19 @@ Every run writes `work/runs/<start time>_<job>_<copy>_<scope>.json`:
 A job that stops on bad input exits with code 2 and prints `PIPELINE STOPPED`.
 Nothing is written by the step that stopped.
 
+## Scale test: separate tables
+
+To run the whole pipeline on a bigger generator copy without touching the real
+tables, set `KK_NAMESPACE` (default `kk`). The 2× test writes to `lake.kk_x2`:
+
+```bash
+docker compose exec -e KK_NAMESPACE=kk_x2 spark spark-submit /home/jovyan/work/jobs/run_all.py --copy x2
+```
+
+The run summary records the namespace. Every job also lists the clickstream
+files in 16 tasks (`spark.sql.sources.parallelPartitionDiscovery.parallelism=16`,
+tuning row H2 in `runtime_report.md`).
+
 ## Tables (catalog `lake`, namespace `kk`)
 
 | Table | Contents | Partitioned by |

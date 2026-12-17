@@ -26,7 +26,11 @@ def main(spark, args, log):
     K.check_event_types(raw)
     log.step("event types checked")
 
-    clean = K.clean_events(raw, args.month, spark.table(K.T_PRODUCTS))
+    # Rows are already grouped by day per task (clean_events); keep each task's rows in day
+    # order so the table can be written without a second shuffle (write.distribution-mode
+    # 'none', set by evolve_tables.py). Spark drops this sort if the order already holds.
+    clean = (K.clean_events(raw, args.month, spark.table(K.T_PRODUCTS))
+             .sortWithinPartitions("event_date"))
     K.overwrite_scope(clean, K.T_EVENTS, args.month, "event_ts")
     snap, op, summ = K.last_snapshot(spark, K.T_EVENTS)
     log.step("written", snapshot_id=snap, operation=op,

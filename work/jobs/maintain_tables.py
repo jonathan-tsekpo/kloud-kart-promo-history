@@ -12,7 +12,9 @@ Run it only when no other job is writing (the "lake" catalog is a file-system
 catalog: not safe for concurrent writers).
 
     docker compose exec spark spark-submit /home/jovyan/work/jobs/maintain_tables.py --copy dev
-    docker compose exec spark spark-submit /home/jovyan/work/jobs/maintain_tables.py --copy dev --orphan-hours 1
+
+Iceberg's orphan procedure refuses ages under 24 hours (a safety rule). To clean up
+straight after a failed run, use ops.py orphans instead (runbooks/recovery.md, section 7).
 """
 import datetime as dt
 import os
@@ -35,6 +37,9 @@ def stats(spark, t):
 
 
 def main(spark, args, log):
+    if args.orphan_hours < 24:
+        raise K.PipelineStop("--orphan-hours must be at least 24 here (Iceberg safety rule). "
+                             "For a same-day clean-up after a failed run use ops.py orphans.")
     now = dt.datetime.now(dt.timezone.utc)
     expire_before = (now - dt.timedelta(days=EXPIRE_DAYS)).strftime("%Y-%m-%d %H:%M:%S")
     orphan_before = (now - dt.timedelta(hours=args.orphan_hours)).strftime("%Y-%m-%d %H:%M:%S")

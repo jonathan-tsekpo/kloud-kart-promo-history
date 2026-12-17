@@ -52,7 +52,8 @@ def prepare(spark, root, order_keys):
     repeated_rows = keys.agg(F.coalesce(F.sum(F.col("n_rows") - 1), F.lit(0))).first()[0]
 
     ok_keys = order_keys.select("order_id", F.col("line_no").alias("line_no_i"), "line_value_ghs")
-    matched = keys.join(ok_keys, ["order_id", "line_no_i"], "left")
+    # small (one row per listed line); cached so the counts below do not re-read order_lines
+    matched = keys.join(ok_keys, ["order_id", "line_no_i"], "left").cache()
     q_nomatch_keys = matched.filter(F.col("line_value_ghs").isNull()).select("order_id", "line_no_i")
     q_too_big_keys = matched.filter(F.col("disc") > F.col("line_value_ghs")).select("order_id", "line_no_i")
     q_nomatch = (ok.join(q_nomatch_keys, ["order_id", "line_no_i"], "left_semi")
@@ -98,7 +99,12 @@ def main(spark, args, log):
     # Freeze the corrections into a small in-memory table (at most ~1,900 rows) so the
     # MERGE source no longer reads order_lines, the table the MERGE is changing.
     # (Iceberg/Spark cannot plan a MERGE whose source refers back to its own target.)
-    frozen = spark.createDataFrame(usable.collect(), usable.schema)
+    rows = usable.collect()
+    if not rows:   # e.g. a month with no corrections: nothing to merge, no commit
+        log.step("merged", lines_changed=0, discount_changed_lines=0, discount_added_ghs="0.00",
+                 skipped="no corrections for order lines in scope")
+        return
+    frozen = spark.createDataFrame(rows, usable.schema)
     frozen.createOrReplaceTempView("kk_corrections")
     # a line needs the MERGE if its discount differs OR it does not yet say why (mid-lab change)
     needs = ("t.discount_ghs <> c.correct_discount_ghs "

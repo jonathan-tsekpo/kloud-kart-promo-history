@@ -10,7 +10,10 @@ Sales:    delivered lines only (F-05), free gifts excluded. Corrections already
 Flag:     is_month_end = window in a month's last 5 days, so many of its orders
           were still pending at export (F-05). Reported, not estimated.
 
-Always rebuilds the whole table (74 rows); cheap compared with the loads.
+Full run: rebuilds the whole table (74 rows). One-month run (--month): recomputes
+only the promotions whose own window or comparison days overlap that month, and
+replaces just their rows (MERGE, one commit) (decided 2026-12-16, month target). Either way only the
+days that some window uses are read from the fact tables.
 
     docker compose exec spark spark-submit /home/jovyan/work/jobs/build_promo_performance.py --copy dev
 """
@@ -55,8 +58,53 @@ def in_window(fact, ts_col, date_col, w):
                     & ((F.col("w_category") == "ALL") | (F.col("category") == F.col("w_category")))))
 
 
-def build(spark, promos, products, order_lines, events):
-    w = windows(spark, promos).cache()
+def window_filter(w_rows, ts_col):
+    """Rows on the days some window uses, so Iceberg only opens those days' files.
+    Whole days (a superset of the windows; in_window does the exact cut later), touching
+    days merged into one range, combined as a balanced OR (a long chain of ORs can
+    overflow Spark's planner)."""
+    import datetime as dt
+    days = set()
+    for r in w_rows:
+        d = r["w_start"].date()
+        while d <= (r["w_end"] - dt.timedelta(microseconds=1)).date():
+            days.add(d)
+            d += dt.timedelta(days=1)
+    spans = []
+    for d in sorted(days):
+        if spans and d == spans[-1][1]:
+            spans[-1][1] = d + dt.timedelta(days=1)
+        else:
+            spans.append([d, d + dt.timedelta(days=1)])
+    conds = [(F.col(ts_col) >= F.lit(f"{a} 00:00:00").cast("timestamp"))
+             & (F.col(ts_col) < F.lit(f"{b} 00:00:00").cast("timestamp")) for a, b in spans]
+
+    def any_of(cs):
+        if len(cs) == 1:
+            return cs[0]
+        mid = len(cs) // 2
+        return any_of(cs[:mid]) | any_of(cs[mid:])
+    return any_of(conds) if conds else F.lit(False)
+
+
+def affected_codes(w, month):
+    """Promotions with a window or comparison day overlapping the month."""
+    s, e = K.month_bounds(month)
+    hit = w.filter((F.col("w_start") < F.lit(e).cast("timestamp")) & (F.col("w_end") > F.lit(s).cast("timestamp")))
+    return sorted(r["w_code"] for r in hit.select("w_code").distinct().collect())
+
+
+def build(spark, promos, products, order_lines, events, codes=None):
+    # windows always come from the whole calendar (any promotion day is excluded from
+    # every other promotion's comparison days); then keep only the promotions asked for
+    w = windows(spark, promos)
+    if codes is not None:
+        w = w.filter(F.col("w_code").isin(codes))
+        promos = promos.filter(F.col("promo_code").isin(codes))
+    w = w.cache()
+    w_rows = w.select("w_start", "w_end").collect()
+    order_lines = order_lines.filter(window_filter(w_rows, "order_ts"))
+    events = events.filter(window_filter(w_rows, "event_ts"))
     cat = F.broadcast(products.select("product_id", "category"))
 
     # category from the catalogue for every row (older rows have category null in the tables)
@@ -109,11 +157,28 @@ def build(spark, promos, products, order_lines, events):
 
 
 def main(spark, args, log):
-    out = build(spark, spark.table(K.T_PROMOTIONS), spark.table(K.T_PRODUCTS),
-                spark.table(K.T_ORDER_LINES), spark.table(K.T_EVENTS))
-    out.writeTo(K.T_PROMO_PERF).using("iceberg").createOrReplace()
+    promos = spark.table(K.T_PROMOTIONS)
+    exists = spark.catalog.tableExists(K.T_PROMO_PERF)
+    codes = None
+    if args.month and exists:
+        codes = affected_codes(windows(spark, promos), args.month)
+    out = build(spark, promos, spark.table(K.T_PRODUCTS),
+                spark.table(K.T_ORDER_LINES), spark.table(K.T_EVENTS), codes)
+    if codes is None:
+        out.writeTo(K.T_PROMO_PERF).using("iceberg").createOrReplace()
+    elif codes:
+        # Replace just those promotions' rows in one commit. (An overwrite-by-filter fails
+        # here: the 74 rows share files, and Iceberg will not delete part of a file that way.)
+        # Freeze the few recomputed rows first (as apply_corrections does): Spark 4 + Iceberg
+        # fail to plan a MERGE whose source is a large query plan ([INTERNAL_ERROR], 2026-12-16).
+        spark.createDataFrame(out.collect(), out.schema).createOrReplaceTempView("kk_promo_new")
+        spark.sql(f"""MERGE INTO {K.T_PROMO_PERF} t USING kk_promo_new s
+                      ON t.promo_code = s.promo_code
+                      WHEN MATCHED THEN UPDATE SET *
+                      WHEN NOT MATCHED THEN INSERT *""")
     t = spark.table(K.T_PROMO_PERF)
     log.step("written", promotions=t.count(),
+             recomputed=len(codes) if codes is not None else "all", recomputed_codes=codes,
              short_baseline=t.filter(F.col("baseline_days_used") < K.BASELINE_DAYS).count(),
              month_end_flagged=t.filter("is_month_end").count())
 

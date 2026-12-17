@@ -10,6 +10,7 @@ import datetime as dt
 import glob
 import json
 import os
+import re
 import sys
 import time
 
@@ -19,7 +20,12 @@ from pyspark.sql import SparkSession, functions as F, types as T
 # ------------------------------------------------------------------ constants
 DATA_ROOT = "/home/jovyan/data"                 # generator output (read-only evidence)
 RUNS_DIR = "/home/jovyan/work/runs"             # run summaries (did the run finish?)
-NS = "lake.kk"                                  # Iceberg catalog "lake", namespace "kk"
+# Iceberg catalog "lake", namespace "kk". KK_NAMESPACE lets a scale test (e.g. the 2x copy)
+# write to its own tables (kk_x2) without touching the real ones. Default: kk.
+_NS_NAME = os.environ.get("KK_NAMESPACE") or "kk"
+if not re.fullmatch(r"kk(_[a-z0-9]+)?", _NS_NAME):
+    sys.exit(f"KK_NAMESPACE must be kk or kk_<letters/digits>, got {_NS_NAME!r}")
+NS = f"lake.{_NS_NAME}"
 
 T_PRODUCTS = f"{NS}.products"
 T_PROMOTIONS = f"{NS}.promotions"
@@ -141,6 +147,11 @@ def parse_args(argv=None, description=""):
                    help="reconcile: also run key-by-key anti-joins (slower)")
     p.add_argument("--orphan-hours", type=float, default=24.0,
                    help="maintain: delete orphan files older than this many hours")
+    p.add_argument("--conf", action="append", default=[], metavar="KEY=VALUE",
+                   help="tuning experiments: a Spark SQL setting for this run only (repeatable), "
+                        "e.g. --conf spark.sql.shuffle.partitions=32")
+    p.add_argument("--no-prune", action="store_true",
+                   help="tuning experiments: keep every event column through the shuffle (the 'before' version)")
     p.add_argument("--max-unusable-pct", type=float, default=UNMATCHED_STOP_PCT,
                    help="corrections: stop if more than this %% cannot be applied (default 1). "
                         "Only raise it for the dev sample, whose 5 odd rows are 14%% of 35.")
@@ -156,9 +167,29 @@ def parse_args(argv=None, description=""):
 def get_spark(app_name):
     spark = (SparkSession.builder.appName(app_name)
              .config("spark.sql.session.timeZone", "UTC")   # Ghana is UTC all year
+             # Tuning H2 (runtime_report.md): list the ~9,200 small clickstream files in
+             # 16 tasks instead of one task per file. --conf can still override it.
+             .config("spark.sql.sources.parallelPartitionDiscovery.parallelism", "16")
              .getOrCreate())
     spark.sparkContext.setLogLevel("WARN")
     return spark
+
+
+def file_fingerprint(path):
+    """sha256 of a small source file, to tell whether it changed since the last load."""
+    import hashlib
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def table_property(spark, table, key):
+    for r in spark.sql(f"SHOW TBLPROPERTIES {table}").collect():
+        if r["key"] == key:
+            return r["value"]
+    return None
 
 
 def data_root(args):
@@ -381,17 +412,26 @@ def check_event_types(df):
 
 def clean_events(raw, month=None, products=None):
     """Keep one copy per event_id (F-03), keep events inside the window (F-14) / month.
-    products fills the category column (mid-lab change); search events have no product."""
+    products fills the category column (mid-lab change); search events have no product.
+
+    One shuffle, by event day (tuning, 2026-12-16): the copies of a duplicated event are
+    identical (data_findings F-03), so they always share a day. Moving rows by day once
+    lets the duplicate check run inside each day AND leaves each day's rows together for
+    the by-day table write, instead of a second full shuffle by day before writing.
+    If one event_id ever appeared on two different days, both rows would survive;
+    reconcile.py counts one row per event_id independently and stops the run if so."""
     from pyspark.sql import Window
-    w = Window.partitionBy("event_id").orderBy(F.col("ingest_date").asc_nulls_first(),
-                                               F.col("source_file"))
-    df = (raw.withColumn("_rk", F.row_number().over(w))
+    w = (Window.partitionBy("event_date", "event_id")
+         .orderBy(F.col("ingest_date").asc_nulls_first(), F.col("source_file")))
+    df = (raw.withColumn("event_date", F.to_date("event_ts"))
+          .repartition("event_date")
+          .withColumn("_rk", F.row_number().over(w))
           .filter(F.col("_rk") == 1).drop("_rk")
           .filter(ts_range("event_ts", WINDOW_START, WINDOW_END_EXCL)))
     if month:
         s, e = month_bounds(month)
         df = df.filter(ts_range("event_ts", s, e))
-    return (df.withColumn("event_date", F.to_date("event_ts")).drop("source_file")
+    return (df.drop("source_file")
             .transform(lambda d: _with_category(d, products)))
 
 
@@ -454,7 +494,14 @@ def run_job(job_name, main, argv=None, description=""):
     """Standard wrapper: parse args, start Spark, log, exit non-zero on failure."""
     args = parse_args(argv, description)
     spark = get_spark(f"kk_{job_name}_{args.copy}_{args.month or 'all'}")
+    for kv in args.conf:                       # tuning experiments: one run, one setting change
+        key, _, value = kv.partition("=")
+        spark.conf.set(key.strip(), value.strip())
     log = RunLog(job_name, args)
+    log.doc["conf"] = args.conf
+    log.doc["namespace"] = NS
+    log.doc["no_prune"] = bool(getattr(args, "no_prune", False))
+    log.doc["spark_app_id"] = spark.sparkContext.applicationId
     try:
         main(spark, args, log)
         log.finish("ok")
@@ -464,7 +511,9 @@ def run_job(job_name, main, argv=None, description=""):
         spark.stop()
         sys.exit(2)
     except Exception as e:  # noqa: BLE001 - recorded, then re-raised
-        log.finish("failed", repr(e))
+        # keep the real cause (a Java error's message), not just the Python wrapper
+        msg = str(e)
+        log.finish("failed", (type(e).__name__ + ": " + msg)[:4000])
         spark.stop()
         raise
     spark.stop()

@@ -16,6 +16,11 @@ only if it is not there yet.
    - order_lines: new columns `correction_reason`, `correction_raised_on`;
      apply_corrections.py fills them for corrected lines only.
 
+3. Tuning (2026-12-16, after the by-day layout pushed the full rebuild to 26.5 min):
+   - events: table property write.distribution-mode = none, so Iceberg does not
+     shuffle every event by day a second time before writing; load_events.py
+     hands over rows already grouped and ordered by day.
+
     docker compose exec spark spark-submit /home/jovyan/work/jobs/evolve_tables.py --copy dev
 """
 import os
@@ -26,7 +31,8 @@ import kk_common as K  # noqa: E402
 
 CHANGES = {
     K.T_EVENTS: {"columns": [("category", "STRING")],
-                 "partition": ("months(event_ts)", "days(event_ts)")},
+                 "partition": ("months(event_ts)", "days(event_ts)"),
+                 "properties": {"write.distribution-mode": "none"}},
     K.T_ORDER_LINES: {"columns": [("category", "STRING"), ("correction_reason", "STRING"),
                                   ("correction_raised_on", "DATE")],
                       "partition": ("months(order_ts)", "days(order_ts)")},
@@ -66,10 +72,16 @@ def main(spark, args, log):
             raise K.PipelineStop(f"{table}: unexpected partitioning {before_parts}; "
                                  f"expected {old} or {new}. Nothing changed.")
 
+        props = {r["key"]: r["value"] for r in spark.sql(f"SHOW TBLPROPERTIES {table}").collect()}
+        to_set = {k: v for k, v in change.get("properties", {}).items() if props.get(k) != v}
+        if to_set:
+            kv = ", ".join(f"'{k}'='{v}'" for k, v in to_set.items())
+            spark.sql(f"ALTER TABLE {table} SET TBLPROPERTIES ({kv})")
+
         spark.catalog.refreshTable(table)
         log.step(f"{table.split('.')[-1]} evolved",
                  columns_added=[c for c, _ in missing], partitioning_before=before_parts,
-                 partitioning_now=partitioning(spark, table))
+                 partitioning_now=partitioning(spark, table), properties_set=to_set)
 
 
 if __name__ == "__main__":
