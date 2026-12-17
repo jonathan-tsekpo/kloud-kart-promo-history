@@ -22,7 +22,7 @@ We tested the same job, raw exports in and the 74-row promotion table out, on a 
 
 ## Decision
 
-We conclude that Kloud Kart does not need distributed processing for this workload at today's volume, and very likely not at triple. One machine computes the promotion results faster than Spark on twice the hardware. The point to change is when that machine runs out of memory, which on the 2 GB laptop we estimate at about 3× today. We would keep the table format's guarantees (all-or-nothing writes, before/after versions for the auditor, one-month reruns) whichever engine does the computing.
+We conclude that Kloud Kart does not need distributed processing for this workload at today's volume, and very likely not at triple, because one machine computes the promotion results faster than Spark on twice the hardware. We would change only when that machine runs short of memory (on the 2 GB laptop: measured at 2× with a peak of 1,648–1,708 MiB, My record; about 3× today by a straight line through 1× and 2×, Inference), and we keep the table format's guarantees (all-or-nothing writes, before/after versions for the auditor, one-month reruns) whichever engine does the computing.
 
 ## Alternatives considered
 

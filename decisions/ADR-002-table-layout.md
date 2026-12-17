@@ -1,7 +1,7 @@
 # ADR-002: File events and order lines by day in zstd-compressed files, one file per day, accepting small files, and write each day once
 
 - **Status:** Accepted
-- **Date:** 2026-12-16 (compression and file size added 2026-12-17)
+- **Date:** 2026-12-17
 - **Decision owner:** Jonathan Tsekpo
 
 ## Context
@@ -19,13 +19,17 @@ Filing by day matches how Adwoa asks. The open question was whether a cheaper la
 - within about 20% → keep days for reasons other than speed;
 - monthly-sorted clearly faster → switch back with the same partition change.
 
+The day layout was decided on 2026-12-16; compression and file size were added to this record on 2026-12-17.
+
+What the measurements showed (My record; details under Alternatives A and E and in Consequences):
+- Adwoa's 90-day question took **1.98 s on daily files and 1.92 s on monthly files sorted by time** (median of 3 warm runs; 90 files / 204 MB against 7 files / 223 MB opened; same answer). That is equal within noise, so speed on her main question did not decide it. Days were kept because her narrower by-day questions read far less data (one day: 2.1 MB against 58.8 MB), the write needs no time sort, and the small-file cost is known and reversible.
+- One reason in the rule set beforehand, that days make a month rerun smaller, turned out to be wrong: monthly files also replace exactly one month on a rerun. It was removed after the measurement and is not part of this decision.
+- Compression: on the 90-day copy zstd files were 204.0 MB, against 314.8 MB for snappy, 231.6 MB for gzip and 507.6 MB uncompressed, with no measurable difference in query time. zstd is the tables' current setting (checked in their files).
+- File size: the same 90 days split into 3,600 small files (40 per day) made Adwoa's question 4.8× slower (8.28 s against 1.71 s); compaction brought it back to one file per day and the same speed (1.69 s against 1.58 s). The maintenance job compacts any day that collects many files.
+
 ## Decision
 
-We file events and order lines by **day** of their own timestamp, and add a `category` column. The change was made with partition evolution, so older files keep their monthly filing until they are rewritten. Each day's rows are written once: events are shuffled once by day, duplicates are removed inside each day, and the table write does not shuffle again (`write.distribution-mode = none`). Adwoa's 90-day question took **1.98 s on daily files and 1.92 s on monthly files sorted by time** (median of 3 warm runs; 90 files / 204 MB against 7 files / 223 MB opened; same answer). That is equal within noise, so speed on her main question does not decide it. We keep days because her narrower by-day questions read far less data (one day: 2.1 MB against 58.8 MB), the write needs no time sort, and the small-file cost is known and reversible.
-
-We keep **zstd** compression, the tables' current setting (checked in their files), and **one file per day**. On the 90-day copy zstd files were 204.0 MB, against 314.8 MB for snappy, 231.6 MB for gzip and 507.6 MB uncompressed, with no measurable difference in query time. The same 90 days split into 3,600 small files (40 per day) made Adwoa's question 4.8× slower (8.28 s against 1.71 s); compaction brought it back to one file per day and to the same speed (1.69 s against 1.58 s). The maintenance job compacts any day that collects many files.
-
-One reason in the rule set beforehand, that days make a month rerun smaller, turned out to be wrong: monthly files also replace exactly one month on a rerun. It was removed after the measurement and is not part of this decision.
+We file events and order lines by **day** of their own timestamp, with a `category` column, in **zstd**-compressed files of **one file per day**, introduced by partition evolution so the existing history was not rewritten. We write each day's rows once: we shuffle events once by day, remove duplicates within each day, and write without a second shuffle (`write.distribution-mode = none`).
 
 ## Alternatives considered
 

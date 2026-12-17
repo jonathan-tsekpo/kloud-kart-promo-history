@@ -1,10 +1,8 @@
 # Data findings — Kloud Kart
 
-> Diagnosis figures are from the full two-year export (`history` copy), 15–16 December 2026.
-> Curated-side counts from the full pipeline runs of 16 December (first `work/runs/20261216T095440Z_run_all_history_all.json`; the same counts in every later full rebuild and month rerun; table `lake.kk.reconciliation`).
-> Handling rules decided 16 December 2026; implementation status in brackets.
-
 ## Summary
+
+*Sources: diagnosis figures from the full two-year export (`history` copy), 15–16 December 2026. Curated-side counts from the full pipeline runs of 16 December (first `work/runs/20261216T095440Z_run_all_history_all.json`; the same counts in every later full rebuild and month rerun; table `lake.kk.reconciliation`). Handling rules decided 16 December 2026; implementation status in brackets.*
 
 The exports cover 1 Oct 2024 to 30 Sep 2026. The storefront changed platform in July 2025, and
 both feeds changed shape then: orders on 1 July, clickstream on 13 July. Findings are ranked by danger

@@ -1,7 +1,5 @@
 # Runtime report
 
-> Filled only from recorded runs (`work/runs/*.json`, `work/baseline/runs*.csv`, `work/measure/*.txt`, `work/audit/*.md`), 16–17 December 2026. Nothing in here is estimated unless it says *Inference*.
-
 ## Target
 
 From the brief (Brief fact, Evalu8 05A):
@@ -15,20 +13,22 @@ The course adds: stop tuning only when under target *with margin for growth*, be
 
 ## Method
 
-- **Hardware / container spec**
+Filled only from recorded runs (`work/runs/*.json`, `work/baseline/runs*.csv`, `work/measure/*.txt`, `work/audit/*.md`), 16–17 December 2026. Nothing in here is estimated unless it says *Inference*.
+
+- Hardware / container spec
   - Host: Windows laptop, Docker Desktop (WSL 2). Shared with the operating system and other apps.
   - Spark container: **4 CPU / 6 GB, no swap** (course limits, not raised). Spark 4.1.2, Java 21.0.11, Iceberg runtime 1.11.0 (My record, container logs). Local mode, `spark-defaults.conf` as given (4 GB driver memory, event logging on).
   - "Laptop" container for the single-machine runs: **2 CPU / 2 GB** (course limits). Python with pandas (Adwoa's script, unchanged) and DuckDB 2.0.1 (memory limit 1,500 MB, 2 threads, spill to `/tmp`).
-- **What was timed, from which event to which event**
+- What was timed, from which event to which event
   - Spark jobs: the job's own run summary (`work/runs/<start>_<job>_<copy>_<scope>.json`). From the script's start to its last step. Each step is timed separately.
   - Pandas and DuckDB: `work/baseline/run_measured.py`. Wall clock of the child process, from launch to exit. Also records process peak memory (`getrusage`), container peak (cgroup `memory.peak`) and kernel OOM kills.
   - Where time goes inside Spark: `work/jobs/stage_report.py`, which reads the history server and prints the slowest stages with task counts, shuffle sizes, spill and task p50 / p95 / max.
-- **Runs, warm or cold, and which figure is reported**
+- Runs, warm or cold, and which figure is reported
   - "Cold" = first run after `docker compose restart spark`. "Warm" = later runs.
   - Tuning rows: 2 warm runs per variant, median reported.
   - Target rows: 1 cold + 3 warm runs on a quiet machine. The median of the warm runs and the worst run are reported. p95 is not reported: with 3–4 runs it would just be the worst run.
   - "Quiet machine": history server stopped (`docker compose --profile history stop spark-history`), heavy apps closed. The history server is started only afterwards, to read the stage report.
-- **How to reproduce**
+- How to reproduce
   ```powershell
   # same-job comparison (raw exports -> 74-row promotion table)
   docker compose exec spark spark-submit /home/jovyan/work/jobs/spark_promo_from_raw.py --copy history [--conf KEY=VALUE]

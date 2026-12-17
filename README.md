@@ -8,6 +8,11 @@ and turned into a per-promotion performance table, plus the measurements and dec
 [`runtime_report.md`](runtime_report.md) (measurements), [`decisions/`](decisions) (ADR-001 to ADR-004),
 [`improvement.md`](improvement.md), [`runbooks/recovery.md`](runbooks/recovery.md), [`postmortems/`](postmortems).
 
+**Labels used in the documents:** *Brief fact* (stated in the lab brief), *Source fact* (from a named
+outside source), *My record* (measured or seen in my own runs on this machine; the evidence is under
+`work/`), *Inference* (reasoned from those, with the steps shown), *Assumption* (taken as true without
+checking), *Open question* (not known yet, with how to find out).
+
 ## 0. Rebuild everything from a fresh clone
 
 Prerequisites, environment and generator are as provided (sections 1–6 below). In order:

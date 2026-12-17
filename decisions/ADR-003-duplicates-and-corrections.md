@@ -18,7 +18,7 @@ The exports deliver some records more than once, and Finance sends a separate li
 
 ## Decision
 
-For each order line we keep the copy with the latest export time. For each event id we keep one copy, the earliest to arrive. Finance's corrections replace the recorded discount, in one atomic merge, and each corrected line records why and when (`correction_reason`, `correction_raised_on`). Corrections that cannot be applied are quarantined and listed, and the run stops before applying anything if more than 1% of the list is unusable for any reason.
+We keep the copy of each order line with the latest export time, and one copy of each event id (the earliest to arrive). We apply Finance's corrections as replacements of the recorded discount in one atomic merge that records why and when on each line (`correction_reason`, `correction_raised_on`), quarantine and list corrections that cannot be applied, and stop the run before applying anything if more than 1% of the list is unusable for any reason.
 
 ## Alternatives considered
 
