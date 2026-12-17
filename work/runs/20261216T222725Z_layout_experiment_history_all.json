@@ -1,0 +1,42 @@
+{
+  "job": "layout_experiment",
+  "copy": "history",
+  "scope": "all",
+  "started_utc": "2026-12-16T22:27:25.909493+00:00",
+  "status": "failed",
+  "steps": [
+    {
+      "step": "rival built",
+      "seconds": 509.8,
+      "seconds_write": 500.7,
+      "rows": 107493310
+    },
+    {
+      "step": "files day",
+      "seconds": 0.5,
+      "files": 730,
+      "mb": 1347.9,
+      "avg_mb": 1.85,
+      "min_mb": 0.01,
+      "max_mb": 4.79,
+      "rows": 107493310
+    },
+    {
+      "step": "files month_sorted",
+      "seconds": 0.2,
+      "files": 46,
+      "mb": 1461.3,
+      "avg_mb": 31.77,
+      "min_mb": 0.97,
+      "max_mb": 65.24,
+      "rows": 107493310
+    }
+  ],
+  "conf": [],
+  "namespace": "lake.kk",
+  "no_prune": false,
+  "spark_app_id": "local-1797460039525",
+  "finished_utc": "2026-12-16T22:36:04.443355+00:00",
+  "total_seconds": 518.5,
+  "error": "TypeError(\"'<' not supported between instances of 'str' and 'NoneType'\")"
+}

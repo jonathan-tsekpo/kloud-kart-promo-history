@@ -1,0 +1,18 @@
+{
+  "job": "compare_promo",
+  "copy": "history",
+  "scope": "all",
+  "started_utc": "2026-12-16T12:40:18.553216+00:00",
+  "status": "ok",
+  "steps": [
+    {
+      "step": "compared",
+      "seconds": 7.1,
+      "promotions": 74,
+      "metrics": 14,
+      "metrics_differing": []
+    }
+  ],
+  "finished_utc": "2026-12-16T12:40:25.698624+00:00",
+  "total_seconds": 7.1
+}

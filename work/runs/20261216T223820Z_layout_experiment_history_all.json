@@ -1,0 +1,135 @@
+{
+  "job": "layout_experiment",
+  "copy": "history",
+  "scope": "all",
+  "started_utc": "2026-12-16T22:38:20.887724+00:00",
+  "status": "ok",
+  "steps": [
+    {
+      "step": "rival already built",
+      "seconds": 3.2,
+      "rows": 107493310
+    },
+    {
+      "step": "files day",
+      "seconds": 0.5,
+      "files": 730,
+      "mb": 1347.9,
+      "avg_mb": 1.85,
+      "min_mb": 0.01,
+      "max_mb": 4.79,
+      "rows": 107493310
+    },
+    {
+      "step": "files month_sorted",
+      "seconds": 0.2,
+      "files": 46,
+      "mb": 1461.3,
+      "avg_mb": 31.77,
+      "min_mb": 0.97,
+      "max_mb": 65.24,
+      "rows": 107493310
+    },
+    {
+      "step": "Q1 last 90 days by day+category | day",
+      "seconds": 18.4,
+      "files": 90,
+      "mb": 204.0,
+      "cold_s": 4.0,
+      "warm_s": [
+        1.92,
+        2.2,
+        1.98
+      ],
+      "median_s": 1.98,
+      "same_answer": true,
+      "result_rows": 450
+    },
+    {
+      "step": "Q1 last 90 days by day+category | month_sorted",
+      "seconds": 0.2,
+      "files": 7,
+      "mb": 223.4,
+      "cold_s": 2.07,
+      "warm_s": [
+        1.92,
+        1.91,
+        2.06
+      ],
+      "median_s": 1.92,
+      "same_answer": true,
+      "result_rows": 450
+    },
+    {
+      "step": "Q2 one day by category | day",
+      "seconds": 2.4,
+      "files": 1,
+      "mb": 2.1,
+      "cold_s": 0.38,
+      "warm_s": [
+        0.2,
+        0.18,
+        0.15
+      ],
+      "median_s": 0.18,
+      "same_answer": true,
+      "result_rows": 5
+    },
+    {
+      "step": "Q2 one day by category | month_sorted",
+      "seconds": 0.1,
+      "files": 1,
+      "mb": 58.8,
+      "cold_s": 0.43,
+      "warm_s": [
+        0.33,
+        0.23,
+        0.25
+      ],
+      "median_s": 0.25,
+      "same_answer": true,
+      "result_rows": 5
+    },
+    {
+      "step": "Q3 whole table, purchases per month | day",
+      "seconds": 30.6,
+      "files": 730,
+      "mb": 1347.9,
+      "cold_s": 6.43,
+      "warm_s": [
+        4.17,
+        4.01,
+        2.97
+      ],
+      "median_s": 4.01,
+      "same_answer": true,
+      "result_rows": 24
+    },
+    {
+      "step": "Q3 whole table, purchases per month | month_sorted",
+      "seconds": 0.1,
+      "files": 46,
+      "mb": 1461.3,
+      "cold_s": 3.79,
+      "warm_s": [
+        3.92,
+        2.55,
+        2.59
+      ],
+      "median_s": 2.59,
+      "same_answer": true,
+      "result_rows": 24
+    },
+    {
+      "step": "written",
+      "seconds": 0.1,
+      "path": "/home/jovyan/work/measure/layout_experiment_20261216T223820Z.txt"
+    }
+  ],
+  "conf": [],
+  "namespace": "lake.kk",
+  "no_prune": false,
+  "spark_app_id": "local-1797460698497",
+  "finished_utc": "2026-12-16T22:39:16.526776+00:00",
+  "total_seconds": 55.6
+}

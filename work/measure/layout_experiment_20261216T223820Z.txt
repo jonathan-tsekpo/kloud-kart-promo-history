@@ -1,0 +1,22 @@
+Layout experiment  2026-12-16 22:38 UTC  app local-1797460698497
+day layout:   lake.kk.events
+month layout: lake.kk_lab.events_month_sorted (ordered by event_ts, 8 MB row groups)
+
+Files per layout
+  day              730 files    1,347.9 MB  avg    1.85 MB  min 0.01  max 4.79  rows 107,493,310
+  month_sorted      46 files    1,461.3 MB  avg   31.77 MB  min 0.97  max 65.24  rows 107,493,310
+
+query                                  layout         files       MB  cold s    warm s (rounds 2-4)  median
+Q1 last 90 days by day+category        day               90    204.0    4.00       1.92, 2.20, 1.98    1.98
+Q1 last 90 days by day+category        month_sorted       7    223.4    2.07       1.92, 1.91, 2.06    1.92
+                                       same answer on both layouts: True  (450 result rows)
+Q2 one day by category                 day                1      2.1    0.38       0.20, 0.18, 0.15    0.18
+Q2 one day by category                 month_sorted       1     58.8    0.43       0.33, 0.23, 0.25    0.25
+                                       same answer on both layouts: True  (5 result rows)
+Q3 whole table, purchases per month    day              730  1,347.9    6.43       4.17, 4.01, 2.97    4.01
+Q3 whole table, purchases per month    month_sorted      46  1,461.3    3.79       3.92, 2.55, 2.59    2.59
+                                       same answer on both layouts: True  (24 result rows)
+
+files/MB = data files whose recorded event_ts range overlaps the query (what Iceberg
+has to open); row groups skipped inside a file are not counted.
+Cold = first round; median of rounds 2-4 reported.

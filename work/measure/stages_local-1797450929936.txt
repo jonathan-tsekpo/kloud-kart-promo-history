@@ -1,0 +1,18 @@
+Application local-1797450929936  kk_run_all_history_all  started 2026-12-16T19:55:29  total 746.3 s  (174 completed stages)
+
+ stage   wall s  tasks   input MB  shuf wr MB  shuf rd MB  spill mem MB  spill disk MB task p50 s   p95 s   max s  name
+   146    300.6    159        0.0         0.0     7,908.7         503.3          122.4       7.16   12.87   16.15  overwrite at NativeMethodAccessorImpl.java:0
+   144    129.2    303       23.7     7,908.7         0.0           0.0            0.0       0.28   14.11   25.28  $anonfun$withThreadLocalCaptured$2 at CompletableFuture.java:1768
+   240     71.8    303       23.7     1,552.9         0.0       4,177.5          563.2       0.16    5.63   18.75  first at /home/jovyan/work/jobs/reconcile.py:69
+   242     47.5     25        0.0         0.0     1,552.9      11,374.9        1,706.9       7.48    7.96    8.07  first at /home/jovyan/work/jobs/reconcile.py:69
+   173     29.9    184        5.8         0.0         0.0           0.0            0.0       0.18    0.30    1.42  $anonfun$withThreadLocalCaptured$2 at CompletableFuture.java:1768
+   175     26.4      4        0.0         0.0         7.4           0.0            0.0       0.64    0.74    0.74  $anonfun$withThreadLocalCaptured$2 at CompletableFuture.java:1768
+   172     19.7    183        4.5         4.3         0.0           0.0            0.0       0.07    0.15    0.19  $anonfun$withThreadLocalCaptured$2 at CompletableFuture.java:1768
+   171     17.2    184        5.8         0.0         0.0           0.0            0.0       0.18    0.69    1.39  $anonfun$withThreadLocalCaptured$2 at CompletableFuture.java:1768
+   177     15.0      1        0.0         0.0         0.0           0.0            0.0       0.02    0.02    0.02  $anonfun$withThreadLocalCaptured$2 at CompletableFuture.java:1768
+    27     13.8      5        0.0         0.0       296.7           0.0            0.0      13.34   13.53   13.53  overwrite at NativeMethodAccessorImpl.java:0
+   142     13.6    303       23.7         0.0         0.0           0.0            0.0       0.09    0.70    1.66  collect at /home/jovyan/work/jobs/kk_common.py:390
+    22     11.8      9        0.1       238.1         0.0           0.0            0.0       4.17    7.80    7.80  $anonfun$withThreadLocalCaptured$2 at CompletableFuture.java:1768
+
+All stages: input 153.1 MB, shuffle written 10,489.2 MB, spilled 16,055.8 MB (memory) / 2,392.6 MB (disk), tasks 6,877
+Wall times of stages can overlap; task max far above p50 means uneven work (skew).

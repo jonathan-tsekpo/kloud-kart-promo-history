@@ -1,0 +1,22 @@
+{
+  "job": "compare_promo",
+  "copy": "history",
+  "scope": "all",
+  "started_utc": "2026-12-16T23:04:44.419447+00:00",
+  "status": "ok",
+  "steps": [
+    {
+      "step": "compared",
+      "seconds": 4.8,
+      "promotions": 74,
+      "metrics": 14,
+      "metrics_differing": []
+    }
+  ],
+  "conf": [],
+  "namespace": "lake.kk",
+  "no_prune": false,
+  "spark_app_id": "local-1797462281731",
+  "finished_utc": "2026-12-16T23:04:49.234621+00:00",
+  "total_seconds": 4.8
+}

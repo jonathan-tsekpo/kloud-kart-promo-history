@@ -1,0 +1,18 @@
+Application local-1797456018963  kk_run_all_history_2025-11  started 2026-12-16T21:20:17  total 360.4 s  (166 completed stages)
+
+ stage   wall s  tasks   input MB  shuf wr MB  shuf rd MB  spill mem MB  spill disk MB task p50 s   p95 s   max s  name
+   155     62.9    184        5.8         0.0         0.0           0.0            0.0       0.40    0.79    2.52  $anonfun$withThreadLocalCaptured$2 at CompletableFuture.java:1768
+   157     54.7      4        0.0         0.0         7.4           0.0            0.0       1.25    1.26    1.26  $anonfun$withThreadLocalCaptured$2 at CompletableFuture.java:1768
+   154     43.6    183        4.5         4.3         0.0           0.0            0.0       0.13    0.28    0.43  $anonfun$withThreadLocalCaptured$2 at CompletableFuture.java:1768
+   153     41.0    183        5.8         0.0         0.0           0.0            0.0       0.38    1.37    4.04  $anonfun$withThreadLocalCaptured$2 at CompletableFuture.java:1768
+   128     38.7      9        0.0         0.0       470.1           0.0            0.0      17.27   20.55   20.55  overwrite at NativeMethodAccessorImpl.java:0
+   159     30.3      1        0.0         0.0         0.0           0.0            0.0       0.08    0.08    0.08  $anonfun$withThreadLocalCaptured$2 at CompletableFuture.java:1768
+   161     23.6      4        0.0         0.1         4.3           0.0            0.0       0.76    0.77    0.77  $anonfun$withThreadLocalCaptured$2 at CompletableFuture.java:1768
+    22     23.2      9        0.1       238.1         0.0           0.0            0.0      10.13   13.36   13.36  $anonfun$withThreadLocalCaptured$2 at CompletableFuture.java:1768
+   126     19.5      4        0.1       470.1         0.0           0.0            0.0      17.56   19.49   19.49  $anonfun$withThreadLocalCaptured$2 at CompletableFuture.java:1768
+   152     18.9    183        4.5         7.4         0.0           0.0            0.0       0.14    0.47    1.12  $anonfun$withThreadLocalCaptured$2 at CompletableFuture.java:1768
+   151     14.6    201        0.1         0.0         0.0           0.0            0.0       0.00    0.05    0.09  $anonfun$withThreadLocalCaptured$2 at CompletableFuture.java:1768
+   150     13.1    201        0.1         0.0         0.0           0.0            0.0       0.00    0.05    0.06  $anonfun$withThreadLocalCaptured$2 at CompletableFuture.java:1768
+
+All stages: input 91.3 MB, shuffle written 1,202.6 MB, spilled 0.0 MB (memory) / 0.0 MB (disk), tasks 5,614
+Wall times of stages can overlap; task max far above p50 means uneven work (skew).

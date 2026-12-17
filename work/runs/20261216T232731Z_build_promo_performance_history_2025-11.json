@@ -1,0 +1,30 @@
+{
+  "job": "build_promo_performance",
+  "copy": "history",
+  "scope": "2025-11",
+  "started_utc": "2026-12-16T23:27:31.823253+00:00",
+  "status": "ok",
+  "steps": [
+    {
+      "step": "written",
+      "seconds": 27.9,
+      "promotions": 74,
+      "recomputed": 5,
+      "recomputed_codes": [
+        "BLACKFRI25",
+        "FS2511A",
+        "FS2511B",
+        "FS2511C",
+        "FS2512A"
+      ],
+      "short_baseline": 0,
+      "month_end_flagged": 13
+    }
+  ],
+  "conf": [],
+  "namespace": "lake.kk",
+  "no_prune": false,
+  "spark_app_id": "local-1797463649429",
+  "finished_utc": "2026-12-16T23:27:59.679425+00:00",
+  "total_seconds": 27.9
+}

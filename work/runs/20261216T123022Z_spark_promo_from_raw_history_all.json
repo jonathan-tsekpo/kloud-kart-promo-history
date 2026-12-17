@@ -1,0 +1,35 @@
+{
+  "job": "spark_promo_from_raw",
+  "copy": "history",
+  "scope": "all",
+  "started_utc": "2026-12-16T12:30:22.398820+00:00",
+  "status": "ok",
+  "steps": [
+    {
+      "step": "reference + windows",
+      "seconds": 16.0,
+      "window_days": 308
+    },
+    {
+      "step": "order lines + corrections planned",
+      "seconds": 58.0,
+      "corrections": 1884
+    },
+    {
+      "step": "events planned (file layout checked)",
+      "seconds": 100.6
+    },
+    {
+      "step": "promotion table computed",
+      "seconds": 315.5,
+      "rows": 74
+    },
+    {
+      "step": "written",
+      "seconds": 0.1,
+      "path": "/home/jovyan/work/baseline/spark_promo_history.csv"
+    }
+  ],
+  "finished_utc": "2026-12-16T12:38:32.458992+00:00",
+  "total_seconds": 490.1
+}

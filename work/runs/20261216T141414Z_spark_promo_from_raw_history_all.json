@@ -1,0 +1,42 @@
+{
+  "job": "spark_promo_from_raw",
+  "copy": "history",
+  "scope": "all",
+  "started_utc": "2026-12-16T14:14:14.495004+00:00",
+  "status": "ok",
+  "steps": [
+    {
+      "step": "reference + windows",
+      "seconds": 9.4,
+      "window_days": 308
+    },
+    {
+      "step": "order lines + corrections planned",
+      "seconds": 31.9,
+      "corrections": 1884
+    },
+    {
+      "step": "events planned (file layout checked)",
+      "seconds": 11.5,
+      "pruned": true
+    },
+    {
+      "step": "promotion table computed",
+      "seconds": 258.1,
+      "rows": 74
+    },
+    {
+      "step": "written",
+      "seconds": 0.1,
+      "path": "/home/jovyan/work/baseline/spark_promo_history.csv"
+    }
+  ],
+  "conf": [
+    "spark.sql.sources.parallelPartitionDiscovery.parallelism=16",
+    "spark.sql.shuffle.partitions=16"
+  ],
+  "no_prune": false,
+  "spark_app_id": "local-1797430449734",
+  "finished_utc": "2026-12-16T14:19:25.440201+00:00",
+  "total_seconds": 310.9
+}

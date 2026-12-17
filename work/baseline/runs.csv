@@ -1,0 +1,7 @@
+utc_start,dataset,clickstream_files,exit_code,seconds,process_peak_mib,container_peak_mib,memory_limit,verdict
+2026-12-16T11:32:46Z,dev,9198,0,81.9,1533,1483,2147483648,finished
+2026-12-16T11:34:11Z,history,9229,-9,68.1,2103,2048,2147483648,killed (SIGKILL): out of memory; kernel OOM kills: 1
+2026-12-16T11:43:00Z,s03,9199,-9,75.9,2108,2048,2147483648,killed (SIGKILL): out of memory; kernel OOM kills: 1
+2026-12-16T11:44:19Z,s05,9199,-9,81.1,2106,2048,2147483648,killed (SIGKILL): out of memory; kernel OOM kills: 1
+2026-12-16T11:45:43Z,s10,9203,-9,68.7,2105,2048,2147483648,killed (SIGKILL): out of memory; kernel OOM kills: 1
+2026-12-16T11:58:14Z,s025,9198,0,72.2,1822,1762,2147483648,finished
