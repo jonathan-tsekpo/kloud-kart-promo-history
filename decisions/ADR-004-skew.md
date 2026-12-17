@@ -25,6 +25,12 @@ The stage reports show it every time (My record, `work/measure/stages_*.txt`):
 
 With skew present, the full rebuild took 1,591 s, against a 20-minute target.
 
+There is also skew in the *keys*, found after the decision by reading the data generator and confirmed in the data (data_findings F-01, F-17):
+- one customer has 35% of all revenue;
+- two products have 14.4% and 11.6% of all events.
+
+In this pipeline neither creates uneven work. Products and promotions are joined as small lookups sent to every task, and no step groups or joins by customer, so the hot keys never land on one task. A future job that joined events to orders by customer, or grouped by product before aggregating, would meet them.
+
 ## Decision
 
 We even out the work after the read: events are moved once, grouped by day, and each day is written by its own task (ADR-002, tuning H4). We accept the skew that remains in the read stage, which comes from the old monthly files, and document its cost, because both targets are met with it in place.
@@ -65,6 +71,7 @@ We even out the work after the read: events are moved once, grouped by day, and 
   - The read stage becomes the longest part of the rebuild.
   - More data arrives in the old monthly format.
   - The rebuild at a larger volume misses target (at 2× it took 2,740.9 s).
+  - A new job joins or groups large tables by customer or product, where the hot keys of F-01 and F-17 would put a third of the work on one task.
 
   The first step would then be Alternative A, measured.
 

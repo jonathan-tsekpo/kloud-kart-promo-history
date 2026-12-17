@@ -8,7 +8,7 @@
 
 ## Context
 
-The exports deliver some records more than once, and Finance sends a separate list of fixes. Counted naively, both inflate the numbers Nana sees (data_findings F-01, F-03, F-12, F-13).
+The exports deliver some records more than once, and Finance sends a separate list of fixes. Counted naively, both inflate the numbers Nana sees (data_findings F-03, F-05, F-14, F-15).
 
 - **Order lines:** November 2025 was exported twice (file `export_date=2026-01-05`). That gives 220,811 order lines with two copies (My record, history). 189,799 copies are identical. 31,012 differ only in status, and always in a forward direction: pending → delivered 28,123, → cancelled 1,751, → returned 1,138. No two copies share an export time. Counted twice, November, including Black Friday 2025, is doubled.
 - **Events:** a batch from February 2026 was re-sent. 429,495 event ids appear twice, and every pair is identical, in different files with different arrival dates (My record). Uncaught, it inflates 10–12 February, which are comparison days for promotion FS2602A.

@@ -16,7 +16,10 @@ only if it is not there yet.
    - order_lines: new columns `correction_reason`, `correction_raised_on`;
      apply_corrections.py fills them for corrected lines only.
 
-3. Tuning (2026-12-16, after the by-day layout pushed the full rebuild to 26.5 min):
+3. App clock fix (2026-12-17, data_findings F-02): order_lines gets `order_ts_exported`,
+   the order time as exported; `order_ts` holds the corrected time.
+
+4. Tuning (2026-12-16, after the by-day layout pushed the full rebuild to 26.5 min):
    - events: table property write.distribution-mode = none, so Iceberg does not
      shuffle every event by day a second time before writing; load_events.py
      hands over rows already grouped and ordered by day.
@@ -34,7 +37,8 @@ CHANGES = {
                  "partition": ("months(event_ts)", "days(event_ts)"),
                  "properties": {"write.distribution-mode": "none"}},
     K.T_ORDER_LINES: {"columns": [("category", "STRING"), ("correction_reason", "STRING"),
-                                  ("correction_raised_on", "DATE")],
+                                  ("correction_raised_on", "DATE"),
+                                  ("order_ts_exported", "TIMESTAMP")],   # F-02, 17 Dec
                       "partition": ("months(order_ts)", "days(order_ts)")},
 }
 

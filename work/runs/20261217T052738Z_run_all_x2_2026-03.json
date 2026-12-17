@@ -1,0 +1,213 @@
+{
+  "job": "run_all",
+  "copy": "x2",
+  "scope": "2026-03",
+  "started_utc": "2026-12-17T05:27:38.411161+00:00",
+  "status": "ok",
+  "steps": [
+    {
+      "step": "START create_tables",
+      "seconds": 0.0
+    },
+    {
+      "step": "tables ready",
+      "seconds": 6.5,
+      "tables": [
+        "corrections_quarantine",
+        "events",
+        "order_lines",
+        "products",
+        "promo_performance",
+        "promotions",
+        "reconciliation"
+      ]
+    },
+    {
+      "step": "DONE create_tables",
+      "seconds": 0.0
+    },
+    {
+      "step": "START evolve_tables",
+      "seconds": 0.0
+    },
+    {
+      "step": "events evolved",
+      "seconds": 0.9,
+      "columns_added": [],
+      "partitioning_before": [
+        "days(event_ts)"
+      ],
+      "partitioning_now": [
+        "days(event_ts)"
+      ],
+      "properties_set": {}
+    },
+    {
+      "step": "order_lines evolved",
+      "seconds": 0.5,
+      "columns_added": [],
+      "partitioning_before": [
+        "days(order_ts)"
+      ],
+      "partitioning_now": [
+        "days(order_ts)"
+      ],
+      "properties_set": {}
+    },
+    {
+      "step": "DONE evolve_tables",
+      "seconds": 0.0
+    },
+    {
+      "step": "START load_reference",
+      "seconds": 0.0
+    },
+    {
+      "step": "products",
+      "seconds": 9.8,
+      "rows": 1200
+    },
+    {
+      "step": "promotions",
+      "seconds": 6.0,
+      "rows": 74,
+      "month_end": 13
+    },
+    {
+      "step": "DONE load_reference",
+      "seconds": 0.0
+    },
+    {
+      "step": "START load_order_lines",
+      "seconds": 0.0
+    },
+    {
+      "step": "prepared",
+      "seconds": 1.1,
+      "scope": "2026-03"
+    },
+    {
+      "step": "written",
+      "seconds": 67.2,
+      "snapshot_id": 1420090136999572944,
+      "operation": "overwrite",
+      "added_records": "468966",
+      "deleted_records": "468966",
+      "total_records": "10180712"
+    },
+    {
+      "step": "DONE load_order_lines",
+      "seconds": 0.0
+    },
+    {
+      "step": "START apply_corrections",
+      "seconds": 0.0
+    },
+    {
+      "step": "checked list",
+      "seconds": 45.4,
+      "rows_in_file": 3685,
+      "repeated_rows_collapsed": 2,
+      "quarantined: no matching order line": 5,
+      "quarantined_total": 5,
+      "usable_lines": 3678,
+      "quarantined_pct": 0.14
+    },
+    {
+      "step": "merged",
+      "seconds": 49.9,
+      "lines_changed": 3678,
+      "discount_changed_lines": 3678,
+      "discount_added_ghs": "619236.15",
+      "snapshot_id": 8138868063292672573,
+      "operation": "overwrite",
+      "audit_tags": {
+        "before": "corr_202603_20261217T052738Z_before",
+        "after": "corr_202603_20261217T052738Z_after"
+      }
+    },
+    {
+      "step": "DONE apply_corrections",
+      "seconds": 0.0
+    },
+    {
+      "step": "START load_events",
+      "seconds": 0.1
+    },
+    {
+      "step": "schemas checked",
+      "seconds": 1.1
+    },
+    {
+      "step": "event types checked",
+      "seconds": 3.2
+    },
+    {
+      "step": "written",
+      "seconds": 92.1,
+      "snapshot_id": 1840993064641501582,
+      "operation": "overwrite",
+      "added_records": "9898577",
+      "deleted_records": "9898577",
+      "total_records": "215137995",
+      "added_files": "31"
+    },
+    {
+      "step": "DONE load_events",
+      "seconds": 0.0
+    },
+    {
+      "step": "START build_promo_performance",
+      "seconds": 0.1
+    },
+    {
+      "step": "written",
+      "seconds": 30.4,
+      "promotions": 74,
+      "recomputed": 3,
+      "recomputed_codes": [
+        "FS2603A",
+        "FS2603B",
+        "FS2603C"
+      ],
+      "short_baseline": 0,
+      "month_end_flagged": 13
+    },
+    {
+      "step": "DONE build_promo_performance",
+      "seconds": 0.0
+    },
+    {
+      "step": "START reconcile",
+      "seconds": 0.0
+    },
+    {
+      "step": "order lines reconciled",
+      "seconds": 8.7,
+      "raw": 468966,
+      "curated": 468966
+    },
+    {
+      "step": "events reconciled",
+      "seconds": 14.7,
+      "raw": 9898577,
+      "curated": 9898577
+    },
+    {
+      "step": "corrections reconciled",
+      "seconds": 34.1,
+      "applied": 3678,
+      "quarantined": 5
+    },
+    {
+      "step": "DONE reconcile",
+      "seconds": 0.5
+    }
+  ],
+  "conf": [],
+  "namespace": "lake.kk_x2",
+  "no_prune": false,
+  "spark_app_id": "local-1797485250645",
+  "finished_utc": "2026-12-17T05:33:50.932529+00:00",
+  "total_seconds": 372.5
+}

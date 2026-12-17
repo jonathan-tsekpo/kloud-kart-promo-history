@@ -1,0 +1,85 @@
+{
+  "job": "maintain_tables",
+  "copy": "x2",
+  "scope": "all",
+  "started_utc": "2026-12-17T05:34:10.182199+00:00",
+  "status": "ok",
+  "steps": [
+    {
+      "step": "kk_x2.events before",
+      "seconds": 8.6,
+      "data_files": 730,
+      "mb": 2849.5,
+      "avg_file_mb": 3.9,
+      "snapshots": 3,
+      "tags": 0
+    },
+    {
+      "step": "kk_x2.events compacted",
+      "seconds": 0.6,
+      "rewritten_files": 0,
+      "added_files": 0
+    },
+    {
+      "step": "kk_x2.events snapshots expired",
+      "seconds": 17.5,
+      "deleted_data_files": 761,
+      "deleted_manifest_files": 3
+    },
+    {
+      "step": "kk_x2.events orphans removed",
+      "seconds": 5.5,
+      "files": 0
+    },
+    {
+      "step": "kk_x2.events after",
+      "seconds": 0.6,
+      "data_files": 730,
+      "mb": 2849.5,
+      "avg_file_mb": 3.9,
+      "snapshots": 1,
+      "tags": 0
+    },
+    {
+      "step": "kk_x2.order_lines before",
+      "seconds": 0.9,
+      "data_files": 729,
+      "mb": 187.1,
+      "avg_file_mb": 0.26,
+      "snapshots": 6,
+      "tags": 2
+    },
+    {
+      "step": "kk_x2.order_lines compacted",
+      "seconds": 0.3,
+      "rewritten_files": 0,
+      "added_files": 0
+    },
+    {
+      "step": "kk_x2.order_lines snapshots expired",
+      "seconds": 8.7,
+      "deleted_data_files": 762,
+      "deleted_manifest_files": 8
+    },
+    {
+      "step": "kk_x2.order_lines orphans removed",
+      "seconds": 4.2,
+      "files": 0
+    },
+    {
+      "step": "kk_x2.order_lines after",
+      "seconds": 0.7,
+      "data_files": 729,
+      "mb": 187.1,
+      "avg_file_mb": 0.26,
+      "snapshots": 2,
+      "tags": 2
+    }
+  ],
+  "conf": [],
+  "namespace": "lake.kk_x2",
+  "no_prune": false,
+  "spark_app_id": "local-1797485643986",
+  "finished_utc": "2026-12-17T05:34:57.725762+00:00",
+  "total_seconds": 47.5
+}

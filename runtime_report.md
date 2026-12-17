@@ -1,6 +1,6 @@
 # Runtime report
 
-> **DRAFT (2026-12-16 15:15 UTC).** Filled only from recorded runs (`work/runs/*.json`, `work/baseline/runs*.csv`, `work/measure/stages_*.txt`). Rows marked **TO MEASURE** are still to be run. Nothing in here is estimated unless it says *Inference*.
+> Filled only from recorded runs (`work/runs/*.json`, `work/baseline/runs*.csv`, `work/measure/*.txt`, `work/audit/*.md`), 16–17 December 2026. Nothing in here is estimated unless it says *Inference*.
 
 ## Target
 
@@ -26,7 +26,7 @@ The course adds: stop tuning only when under target *with margin for growth*, be
 - **Runs, warm or cold, and which figure is reported**
   - "Cold" = first run after `docker compose restart spark`. "Warm" = later runs.
   - Tuning rows: 2 warm runs per variant, median reported.
-  - Target rows: **TO MEASURE.** 1 cold + 3 warm runs on a quiet machine. Median, worst and (where runs allow) p95 reported.
+  - Target rows: 1 cold + 3 warm runs on a quiet machine. The median of the warm runs and the worst run are reported. p95 is not reported: with 3–4 runs it would just be the worst run.
   - "Quiet machine": history server stopped (`docker compose --profile history stop spark-history`), heavy apps closed. The history server is started only afterwards, to read the stage report.
 - **How to reproduce**
   ```powershell
@@ -42,9 +42,18 @@ The course adds: stop tuning only when under target *with margin for growth*, be
   docker compose exec spark spark-submit /home/jovyan/work/jobs/run_all.py --copy history
   docker compose exec spark spark-submit /home/jovyan/work/jobs/run_all.py --copy history --month 2025-11
   ```
-  > Check before submitting: these commands must match the README exactly (profile and service names).
+  # layout experiment, audit report, maintenance
+  docker compose exec spark spark-submit /home/jovyan/work/jobs/layout_experiment.py --copy history
+  docker compose exec spark spark-submit /home/jovyan/work/jobs/audit_corrections.py --copy history
+  docker compose exec spark spark-submit /home/jovyan/work/jobs/maintain_tables.py --copy history
 
 ## Results
+
+**Headline:**
+- **Full rebuild: met.** 12.3 min, median of 3 warm runs on 16 Dec; 16.5 min (1 run) on 17 Dec after the data fixes.
+- **One month: met for November** (1.8 min). **March,** which re-applies all 1,884 corrections, met it on 16 Dec (2.9 min) but not on 17 Dec (4.5 min, median of 3).
+- **At 2× the full rebuild misses on this machine** (45.7 min).
+- A single 2 GB machine produced the same promotion results in under a minute at 1× and at 2×.
 
 p95 is shown as "n/a" where there are too few runs for it to mean anything.
 
@@ -53,12 +62,13 @@ p95 is shown as "n/a" where there are too few runs for it to mean anything.
 | Full rebuild, history (1×), Spark, untuned, **month layout** (before the mid-lab change) | 1: 906.2 s | (1 run) | n/a | 906.2 s (15.1 min) | Historical; layout since changed |
 | Full rebuild, 1×, **day layout**, listing setting, old events code (two shuffles) | 1 cold: 1,591.0 s | (1 run) | n/a | 1,591.0 s (26.5 min) | **No**. Led to H4 |
 | **Full rebuild, 1×, day layout, H4 events code (one shuffle)**, quiet machine | cold 742.6 s; warm 730.9, 736.7, 1,407.2 s | **736.7 s (12.3 min, warm)** | n/a | 1,407.2 s (23.5 min) | **Median yes, with margin. Worst run no**: in the 1,407 s run every step, including untouched ones, took about 2× as long → host contention (see Caveats) |
+| Full rebuild, 1×, after the app-clock and bulk-buyer fixes (data_findings F-02, F-01), 17 Dec | 1: 992.9 s | (1 run) | n/a | 992.9 s (16.5 min) | Yes. Slower than 16 Dec (736.7 s), like every run on 17 Dec (see Caveats). Same 74 promotions as the single-machine job, 0 of 14 metrics differing |
 | Full rebuild, **2×** (separate tables), day layout, old events code | 1: 2,663.0 s | (1 run) | n/a | 2,663.0 s (44.4 min) | **No** |
 | Full rebuild, **2×**, day layout, H4 code | 1: 2,740.9 s | (1 run) | n/a | 2,740.9 s (45.7 min) | **No.** Events write 1,874 → 1,547 s, but event reconcile 408 → 657 s |
 | One month (2025-11) rerun, history, **month layout** (before the mid-lab change) | 1 cold: 127.6 s | (1 run) | n/a | 127.6 s | Historical; layout since changed |
 | One month (2025-11) rerun, day layout, H4 code, whole `run_all --month` command, **before H5** | cold 347.2 s; warm 334.9, 344.0, 353.0 s | 344.0 s (5.7 min, warm) | n/a | 353.0 s | **No.** Led to H5 |
 | **One month (2025-11) rerun, after H5 (month-only work)**, whole `run_all --month` command | cold 101.4 s; warm 108.0, 106.1, 106.8 s | **106.8 s (1.8 min, warm)** | n/a | 108.0 s | **Yes, with margin.** Same promotion numbers as the single-machine job (0 of 14 metrics differ) |
-| One month (**2026-03**, the month with all 1,884 corrections), after H5 | 1: 174.6 s | (1 run) | n/a | 174.6 s | Yes, **narrowly** (2.9 min). Corrections re-applied (merge 17.4 s) |
+| One month (**2026-03**, the month with all 1,884 corrections), after H5 | 174.6 s (16 Dec 23:38); 17 Dec: 276.2 (first of the morning, also created the audit bookmarks), 272.2, 266.4 s | 272.2 s (17 Dec, 3 runs) | n/a | 276.2 s | **No** on 17 Dec (4.5 min); yes on 16 Dec (2.9 min). Almost every step took about 2× on 17 Dec, including steps the change does not touch (order lines written 19.3 → 43–48 s; events 37.4 → 52–54 s). See Caveats |
 | One month (2026-07 / 08 / 09) rerun, during the mid-lab change | 173.4, 195.6, 141.3 s | 173.4 s | n/a | 195.6 s | **2 of 3 over 3 min.** These runs also did the schema change, reference load, full promotion table and reconcile. What the target times = open decision |
 | Promotion table from raw, Pandas (Adwoa's script), 2 GB laptop | see table below | | | | Fails above 2.5% of today's volume |
 | Promotion table from raw, DuckDB, 2 GB laptop, 1× | cold 56.7; warm 44.0, 38.7 s | 41.4 s (warm) | n/a | 56.7 s | Same 74 rows as Spark (within 0.01). Process peak 1,555–1,557 MiB |
@@ -104,6 +114,8 @@ Job: `spark_promo_from_raw.py`, history copy, 4 CPU / 6 GB. One change per row, 
 | H5: corrections check + merge (none in November) | 82.0 s | 20.8 s | merge skipped; check no longer re-reads order lines per count |
 | H5: promotion table | 101.5 s | 17.3 s | 5 of 74 promotions recomputed |
 | H5: reconcile (orders + events + corrections) | 48.1 s | 12.6 s | |
+| **Maintenance** (`maintain_tables.py`, normal settings: keep 10 versions or 7 days), real tables, 17 Dec | events 730 files / 1,413.4 MB / 33 versions; order lines 729 files / 96.1 MB / 56 versions / 2 tags | unchanged: 0 files compacted, 0 versions expired, 0 orphans | Nothing to do yet: every version is under 7 days old, and daily files cannot be merged across days. Order-line files average 0.13 MB |
+| Maintenance, aggressive (`--expire-days 0 --retain-last 1`), **2× test tables only** | order lines 6 versions, 2 tags; events 3 versions | order lines 2 versions (newest + bookmarked), 762 files deleted; events 1 version, 761 files deleted; tags 2 → 2 | Clean-up works and the audit bookmarks survive it (improvement.md) |
 | **Layout** (events, 107,493,310 rows): daily files vs monthly files ordered by time (8 MB row groups). Files / average size | 730 / 1.85 MB (day) | 46 / 31.77 MB (month-sorted) | 16× fewer, 17× bigger files |
 | Layout: Adwoa's last 90 days by day + category, median of 3 warm (cold) | 1.98 s (4.00), 90 files / 204.0 MB | 1.92 s (2.07), 7 files / 223.4 MB | equal within noise; same answer |
 | Layout: one day by category | 0.18 s (0.38), 1 file / 2.1 MB | 0.25 s (0.43), 1 file / 58.8 MB | day reads 28× less data |
@@ -121,6 +133,15 @@ Layout rows: `work/jobs/layout_experiment.py`, output `work/measure/layout_exper
 - **The 2 GB laptop's container memory counter includes file cache.** DuckDB at 1× showed 2,048 MiB in the container counter but was not killed; its process peak was about 1,556 MiB. The process peak is the figure used.
 - **`cpus=8` in Adwoa's script output** is the host's CPU count. Docker limits CPU time, not the number of CPUs a process sees.
 - **Tuning rows are medians of 2 runs.** That is enough to show direction, not to give a p95.
-- **Triple volume is inferred, not measured.** The generator refuses `--scale` above 2.0 (My record: its error message). The 3× answer comes from the 1× → 2× trend and assumes growth stays roughly proportional. TO WRITE once the 2× runs exist.
+- **Triple volume is inferred, not measured.** The generator refuses `--scale` above 2.0 (My record: its error message). The 3× figures come from a straight line through 1× and 2×, which assumes growth stays proportional:
+  - single-machine promotion job: about 55–60 s, peak about 1,850 MiB of 2,048;
+  - Spark promotion job: about 750 s.
+  The Spark full rebuild was measured at 2× (2,740.9 s) and is already over target there.
 - **Version difference.** The image runs Spark 4.1.2 and Java 21; the course text says 4.1.3 and 17. All numbers are from the image as given.
 - **Wall times of Spark stages overlap.** A stage can look slow on the history server while it is only waiting on another stage.
+- **Promotion results changed on 17 Dec.** The app-clock and bulk-buyer fixes (data_findings F-02, F-01) changed the promotion numbers. Timing rows before that rebuild measured the earlier version of the job.
+- **The same month rerun differed by day.** March took 174.6 s on 16 Dec at 23:38, and 266–276 s in three runs on 17 Dec. Steps the code change does not touch also took about 2× as long, so this is the machine or the tables' growing history, not the code (Inference; see the November check below). Both days are reported; neither is dropped. Checks that ruled causes out (My record): a full Windows/WSL and Docker restart with the charger in and best-performance power (November still 234.2 and 228.7 s), and merging the tables' metadata files (manifests 4 → 1 and 5 → 1; November still 265.3 and 228.3 s). The cause was not found.
+- **Code changed between some rows.** The promotion-job comparison (single machine vs Spark, 1× and 2×) was measured before tuning H5 added a filter to only the days promotions use. Those rows describe the job as it was then. The H5 rows were measured afterwards.
+- **Spark's peak memory was not recorded by a tool.** One `docker stats` glance during the first full rebuild showed about 5.6 of 6 GB and CPU about 386%. That is an observation, not a measurement. The single-machine peaks come from the process itself.
+- **Maintenance had nothing to do on the real tables.** No version was older than 7 days, and daily files cannot be merged across days. The clean-up was shown working on the 2× test tables only (improvement.md).
+- **The 2× test copy** was produced by the same generator at its maximum scale, with the same cohort, and written to separate tables (`lake.kk_x2`) so the real tables were never touched.

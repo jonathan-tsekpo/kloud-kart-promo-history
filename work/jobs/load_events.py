@@ -1,9 +1,9 @@
 """
 Raw clickstream (both layouts) -> lake.kk.events.
 
-Rules: event names unified (F-04), customer 0 = not logged in (F-09), price in
-cedis (F-10), one copy per event_id (F-03), events outside the history window
-dropped (F-14), events filed by their own time, not arrival date (F-07).
+Rules: event names unified (F-06), customer 0 = not logged in (F-11), price in
+cedis (F-12), one copy per event_id (F-05), events outside the history window
+dropped (F-16), events filed by their own time, not arrival date (F-09).
 
 Full run replaces every month; --month YYYY-MM reads that month's old-layout
 folder and new-layout files that arrived up to 7 days after the month ended,

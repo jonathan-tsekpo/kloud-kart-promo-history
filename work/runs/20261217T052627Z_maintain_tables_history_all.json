@@ -1,0 +1,85 @@
+{
+  "job": "maintain_tables",
+  "copy": "history",
+  "scope": "all",
+  "started_utc": "2026-12-17T05:26:27.658351+00:00",
+  "status": "ok",
+  "steps": [
+    {
+      "step": "kk.events before",
+      "seconds": 8.6,
+      "data_files": 730,
+      "mb": 1413.4,
+      "avg_file_mb": 1.94,
+      "snapshots": 33,
+      "tags": 0
+    },
+    {
+      "step": "kk.events compacted",
+      "seconds": 0.6,
+      "rewritten_files": 0,
+      "added_files": 0
+    },
+    {
+      "step": "kk.events snapshots expired",
+      "seconds": 9.6,
+      "deleted_data_files": 0,
+      "deleted_manifest_files": 0
+    },
+    {
+      "step": "kk.events orphans removed",
+      "seconds": 11.3,
+      "files": 0
+    },
+    {
+      "step": "kk.events after",
+      "seconds": 0.9,
+      "data_files": 730,
+      "mb": 1413.4,
+      "avg_file_mb": 1.94,
+      "snapshots": 33,
+      "tags": 0
+    },
+    {
+      "step": "kk.order_lines before",
+      "seconds": 0.8,
+      "data_files": 729,
+      "mb": 96.1,
+      "avg_file_mb": 0.13,
+      "snapshots": 56,
+      "tags": 2
+    },
+    {
+      "step": "kk.order_lines compacted",
+      "seconds": 0.2,
+      "rewritten_files": 0,
+      "added_files": 0
+    },
+    {
+      "step": "kk.order_lines snapshots expired",
+      "seconds": 9.2,
+      "deleted_data_files": 0,
+      "deleted_manifest_files": 0
+    },
+    {
+      "step": "kk.order_lines orphans removed",
+      "seconds": 6.5,
+      "files": 0
+    },
+    {
+      "step": "kk.order_lines after",
+      "seconds": 0.8,
+      "data_files": 729,
+      "mb": 96.1,
+      "avg_file_mb": 0.13,
+      "snapshots": 56,
+      "tags": 2
+    }
+  ],
+  "conf": [],
+  "namespace": "lake.kk",
+  "no_prune": false,
+  "spark_app_id": "local-1797485181416",
+  "finished_utc": "2026-12-17T05:27:16.183069+00:00",
+  "total_seconds": 48.5
+}

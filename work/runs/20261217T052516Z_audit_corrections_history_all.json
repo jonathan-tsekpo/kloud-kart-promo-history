@@ -1,0 +1,32 @@
+{
+  "job": "audit_corrections",
+  "copy": "history",
+  "scope": "all",
+  "started_utc": "2026-12-17T05:25:16.025103+00:00",
+  "status": "ok",
+  "steps": [
+    {
+      "step": "tags found",
+      "seconds": 8.0,
+      "correction_tags": 2
+    },
+    {
+      "step": "written",
+      "seconds": 45.1,
+      "path": "/home/jovyan/work/audit/corrections_corr_202603_20261217T052022Z_before.md",
+      "before": "corr_202603_20261217T052022Z_before",
+      "after": "corr_202603_20261217T052022Z_after",
+      "lines": 1884,
+      "discount_before": "0.00",
+      "discount_after": "347,582.51",
+      "sales_before": "1,228,485.46",
+      "sales_after": "921,359.65"
+    }
+  ],
+  "conf": [],
+  "namespace": "lake.kk",
+  "no_prune": false,
+  "spark_app_id": "local-1797485109817",
+  "finished_utc": "2026-12-17T05:26:09.094455+00:00",
+  "total_seconds": 53.1
+}

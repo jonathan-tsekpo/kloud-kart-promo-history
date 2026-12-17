@@ -52,7 +52,7 @@ def main(spark, args, log):
     n_cur = cur_o.count()
     result += stages("order_lines", [
         ("raw order lines", n_raw, "all export files" + (f", order time in {scope}" if scope else "")),
-        ("latest export of each line", n_keys, "earlier copies superseded by a later export (F-01)"),
+        ("latest export of each line", n_keys, "earlier copies superseded by a later export (F-03)"),
         ("inside history window", n_win, "order time outside 2024-10-01..2026-09-30"),
         ("curated order_lines", n_cur, "must equal the line above")])
     if n_cur != n_win:
@@ -73,8 +73,8 @@ def main(spark, args, log):
     n_cur_e = cur_e.count()
     result += stages("events", [
         ("raw events", agg["raw"], "all clickstream files" + (f", event time in {scope}" if scope else "")),
-        ("one copy per event_id", agg["ids"], "identical copies delivered twice (F-03)"),
-        ("inside history window", agg["in_window"], "event time outside 2024-10-01..2026-09-30 (F-14)"),
+        ("one copy per event_id", agg["ids"], "identical copies delivered twice (F-05)"),
+        ("inside history window", agg["in_window"], "event time outside 2024-10-01..2026-09-30 (F-16)"),
         ("curated events", n_cur_e, "must equal the line above")])
     if n_cur_e != agg["in_window"]:
         problems.append(f"events: curated {n_cur_e} != expected {agg['in_window']}")
@@ -87,12 +87,12 @@ def main(spark, args, log):
     n_file = c["rows_in_file"]
     n_keys_c = n_file - c["repeated_rows_collapsed"]
     rows = [("correction rows in file", n_file, "Finance's list"),
-            ("distinct lines", n_keys_c, "identical rows listed twice (F-13)")]
+            ("distinct lines", n_keys_c, "identical rows listed twice (F-15)")]
     left = n_keys_c
     for k, v in c.items():
         if k.startswith("quarantined: "):
             left -= v
-            rows.append((f"after quarantine: {k[13:]}", left, f"{k[13:]} (F-12)"))
+            rows.append((f"after quarantine: {k[13:]}", left, f"{k[13:]} (F-14)"))
     rows.append(("applied to order_lines", applied, "must equal the line above"))
     result += stages("corrections", rows)
     if applied != c["usable_lines"]:

@@ -3,10 +3,13 @@ The single-machine alternative (decided 2026-12-16): the promotion-performance j
 written for DuckDB, run on the same 2 CPU / 2 GB "laptop" as Adwoa's Pandas script.
 
 Same job as the Spark pipeline, from the raw exports:
-- both platform layouts, event names unified, duplicate events counted once (F-03, F-04)
-- latest export of each order line (F-01), Finance's corrections applied as a
-  replacement, unusable corrections left out (F-02, F-12, F-13)
-- sales = delivered lines, free gifts excluded (F-05)
+- both platform layouts, event names unified, duplicate events counted once (F-05, F-06)
+- latest export of each order line (F-03), Finance's corrections applied as a
+  replacement, unusable corrections left out (F-04, F-14, F-15)
+- sales = delivered lines, free gifts excluded (F-07)
+- app orders recorded 2025-03-01 01:00 .. 2026-05-01 01:00 moved back 1 hour (F-02)
+- lines of 20+ units (one bulk buyer) left out of promotion metrics, counted
+  separately as bulk_lines / bulk_revenue_ghs (F-01)
 - window = the promotion's own hours on its category (ALL = every category);
   baseline = same hours on the 4 nearest earlier ordinary days (no promotion that day,
   not 12-13 July 2025), at most 30 days back
@@ -106,7 +109,10 @@ step("reference + windows")
 # ---------------------------------------------------------------- order lines
 old_f, new_f = files_by_customer_type(f"{ROOT}/orders/*/*.parquet")
 cols = ("order_id, line_no, product_id, quantity, unit_price_ghs, discount_ghs, promo_code, "
-        "CAST(order_ts AS TIMESTAMP) AS order_ts, status, exported_at")
+        "CASE WHEN channel = 'app' AND CAST(order_ts AS TIMESTAMP) >= TIMESTAMP '2025-03-01 01:00:00' "
+        "AND CAST(order_ts AS TIMESTAMP) < TIMESTAMP '2026-05-01 01:00:00' "
+        "THEN CAST(order_ts AS TIMESTAMP) - INTERVAL 1 HOUR ELSE CAST(order_ts AS TIMESTAMP) END AS order_ts, "
+        "status, exported_at")   # F-02 clock fix
 parts = [f"SELECT {cols} FROM read_parquet({sql_list(f)}, hive_partitioning=false)" for f in (old_f, new_f) if f]
 con.execute(f"""CREATE TABLE ol AS
     SELECT * FROM ({' UNION ALL '.join(parts)})
@@ -140,8 +146,13 @@ SELECT w.promo_code, w.kind, w.w_date,
        coalesce(sum(CASE WHEN sale THEN ol.quantity * ol.unit_price_ghs - ol.discount_ghs END), 0) AS revenue_ghs,
        coalesce(sum(CASE WHEN sale THEN ol.discount_ghs END), 0) AS discount_ghs,
        sum(CASE WHEN ol.status = 'pending' THEN 1 ELSE 0 END) AS pending_lines,
-       count(*) AS all_lines
-FROM (SELECT ol.*, (status = 'delivered' AND coalesce(promo_code, '') <> 'FREEGIFT') AS sale FROM ol) ol
+       count(*) AS all_lines,
+       sum(CASE WHEN bulk THEN 1 ELSE 0 END) AS bulk_lines,
+       coalesce(sum(CASE WHEN bulk THEN ol.quantity * ol.unit_price_ghs - ol.discount_ghs END), 0) AS bulk_revenue_ghs
+FROM (SELECT ol.*,
+             (status = 'delivered' AND coalesce(promo_code, '') <> 'FREEGIFT' AND quantity < 20) AS sale,
+             (status = 'delivered' AND coalesce(promo_code, '') <> 'FREEGIFT' AND quantity >= 20) AS bulk
+      FROM ol) ol
 LEFT JOIN products pr USING (product_id)
 JOIN w ON CAST(ol.order_ts AS DATE) = w.w_date AND ol.order_ts >= w.w_start AND ol.order_ts < w.w_end
       AND (w.w_category = 'ALL' OR pr.category = w.w_category)
@@ -176,6 +187,7 @@ step("events in windows (all clickstream files)")
 
 # ---------------------------------------------------------------- promotion table
 m = ["orders", "units", "revenue_ghs", "discount_ghs", "pending_lines", "all_lines",
+     "bulk_lines", "bulk_revenue_ghs",
      "views", "add_to_cart", "purchase_events"]
 per_day_cols = ", ".join(f"coalesce({c}, 0) AS {c}" for c in m)
 promo_cols = ", ".join(f"max(CASE WHEN kind = 'promo' THEN {c} END) AS promo_{c}" for c in m)

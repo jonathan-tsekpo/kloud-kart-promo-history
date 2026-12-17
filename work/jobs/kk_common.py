@@ -37,15 +37,24 @@ T_RECON = f"{NS}.reconciliation"
 
 WINDOW_START = "2024-10-01"                     # history window (brief), inclusive
 WINDOW_END_EXCL = "2026-10-01"                  # exclusive
-OUTAGE_DAYS = ["2025-07-12", "2025-07-13"]      # F-06: excluded from comparison days
+OUTAGE_DAYS = ["2025-07-12", "2025-07-13"]      # F-08: excluded from comparison days
 AUDIT_TAG_DAYS = 730                             # improvement: correction tags kept 2 years
-LATE_DAYS = 7                                   # F-07: events arrive at most 7 days late
-UNMATCHED_STOP_PCT = 1.0                        # F-12: stop if > 1% of corrections unusable
-MONTH_END_DAYS = 5                              # F-05: last 5 days of a month carry pending orders
+# F-02 (found by reading the generator, confirmed by 05_generator_check G1): app orders
+# exported between these recorded times are stamped exactly 1 hour late (purchase-to-order
+# gap 60.7 min for 100% of app orders 2025-03 .. 2026-04; 0.7 min everywhere else).
+CLOCK_FIX_CHANNEL = "app"
+CLOCK_FIX_FROM = "2025-03-01 01:00:00"           # recorded time, inclusive
+CLOCK_FIX_UNTIL = "2026-05-01 01:00:00"          # recorded time, exclusive
+# F-01: one bulk buyer (20-200 units a line; nobody else above 5 at the 99th percentile).
+# Lines with at least this many units stay in the tables but are left out of promotion lift.
+BULK_QTY = 20
+LATE_DAYS = 7                                   # F-09: events arrive at most 7 days late
+UNMATCHED_STOP_PCT = 1.0                        # F-14: stop if > 1% of corrections unusable
+MONTH_END_DAYS = 5                              # F-07: last 5 days of a month carry pending orders
 BASELINE_DAYS = 4                               # baseline = 4 nearest earlier ordinary days
 BASELINE_LOOKBACK = 30                          # look at most 30 days back for them
 
-EVENT_TYPE_MAP = {"page_view": "view", "cart_add": "add_to_cart"}            # F-04
+EVENT_TYPE_MAP = {"page_view": "view", "cart_add": "add_to_cart"}            # F-06
 KNOWN_EVENT_TYPES = ["view", "add_to_cart", "purchase", "search", "wishlist"]
 FREE_GIFT_CODE = "FREEGIFT"
 
@@ -279,7 +288,7 @@ def read_promotions(spark, root):
     if bad:
         raise PipelineStop(f"{bad} promotion row(s) do not parse or end before they start.")
     return df.drop("_corrupt").withColumn(
-        "is_month_end",   # F-05: window in a month's last 5 days -> contains pending orders
+        "is_month_end",   # F-07: window in a month's last 5 days -> contains pending orders
         F.datediff(F.last_day(F.to_date("starts_at")), F.to_date("starts_at")) < MONTH_END_DAYS)
 
 
@@ -298,7 +307,7 @@ def read_order_lines(spark, root):
         parts.append(spark.read.schema(ORDERS_NEW).parquet(*lay["orders_new"])
                      .withColumn("source_file", F.col("_metadata.file_path"))
                      .withColumn("source_layout", F.lit("new"))
-                     # F-08: "C1234567" -> 1234567
+                     # F-10: "C1234567" -> 1234567
                      .withColumn("customer_id",
                                  F.expr("try_cast(regexp_replace(customer_id, '^C', '') as bigint)")))
     df = parts[0]
@@ -308,7 +317,7 @@ def read_order_lines(spark, root):
 
 
 def clean_order_lines(raw, products=None):
-    """Apply the decided rules: latest export wins (F-01), window filter, derived columns.
+    """Apply the decided rules: latest export wins (F-03), window filter, derived columns.
     products (product_id, category) fills the category column (mid-lab change); without it
     category is null. Correction columns start empty; apply_corrections.py fills them."""
     from pyspark.sql import Window
@@ -317,6 +326,12 @@ def clean_order_lines(raw, products=None):
             .withColumn("_rk", F.row_number().over(w))
             .filter(F.col("_rk") == 1).drop("_rk")
             .withColumn("order_ts", F.col("order_ts").cast("timestamp"))
+            .withColumn("order_ts_exported", F.col("order_ts"))                  # as exported
+            .withColumn("order_ts", F.when(                                      # F-02 clock fix
+                (F.col("channel") == CLOCK_FIX_CHANNEL)
+                & (F.col("order_ts") >= F.lit(CLOCK_FIX_FROM).cast("timestamp"))
+                & (F.col("order_ts") < F.lit(CLOCK_FIX_UNTIL).cast("timestamp")),
+                F.col("order_ts") - F.expr("INTERVAL 1 HOUR")).otherwise(F.col("order_ts")))
             .withColumn("exported_at", F.col("exported_at").cast("timestamp"))
             .filter(ts_range("order_ts", WINDOW_START, WINDOW_END_EXCL))
             .withColumn("order_date", F.to_date("order_ts"))
@@ -327,7 +342,7 @@ def clean_order_lines(raw, products=None):
             .withColumn("net_ghs",
                         (F.col("line_value_ghs") - F.col("discount_ghs")).cast(T.DecimalType(14, 2)))
             .withColumn("is_free_gift", F.coalesce(F.col("promo_code") == FREE_GIFT_CODE, F.lit(False)))
-            .withColumn("is_sale", F.col("status") == "delivered")          # F-05
+            .withColumn("is_sale", F.col("status") == "delivered")          # F-07
             .transform(lambda df: _with_category(df, products))
             .withColumn("correction_reason", F.lit(None).cast("string"))
             .withColumn("correction_raised_on", F.lit(None).cast("date"))
@@ -335,7 +350,7 @@ def clean_order_lines(raw, products=None):
                     "unit_price_ghs", "discount_ghs", "line_value_ghs", "net_ghs",
                     "promo_code", "is_free_gift", "order_ts", "order_date", "channel", "city",
                     "status", "is_sale", "exported_at", "export_date", "source_layout",
-                    "category", "correction_reason", "correction_raised_on"))
+                    "category", "correction_reason", "correction_raised_on", "order_ts_exported"))
 
 
 def _with_category(df, products):
@@ -358,7 +373,7 @@ def event_files(root, month=None):
                 s.strftime("year=%Y/month=%m"),
                 dt.date.fromisoformat(end).strftime("year=%Y/month=%m")}
         old = [f for f in old if any(k in f for k in keep)]
-        # new: arrivals from the month start to month end + 7 days (F-07)
+        # new: arrivals from the month start to month end + 7 days (F-09)
         last = (dt.date.fromisoformat(end) + dt.timedelta(days=LATE_DAYS - 1)).isoformat()
 
         def ingest(f):
@@ -389,7 +404,7 @@ def read_events(spark, root, month=None):
     if new:
         parts.append(spark.read.schema(CLICK_NEW).parquet(*new)
                      .withColumn("source_file", F.col("_metadata.file_path"))
-                     # F-10: pesewas -> cedis
+                     # F-12: pesewas -> cedis
                      .withColumn("price_ghs", (F.col("price_pesewas") / 100).cast(T.DecimalType(12, 2)))
                      .withColumn("source_layout", F.lit("new"))
                      .withColumn("ingest_date", F.to_date(F.regexp_extract(
@@ -400,10 +415,10 @@ def read_events(spark, root, month=None):
     df = parts[0]
     for p in parts[1:]:
         df = df.unionByName(p)
-    # F-04: one set of event names
+    # F-06: one set of event names
     mapping = F.create_map(*[F.lit(x) for kv in EVENT_TYPE_MAP.items() for x in kv])
     df = df.withColumn("event_type", F.coalesce(mapping[F.col("event_type")], F.col("event_type")))
-    # F-09: customer 0 means "not logged in", same as an empty id
+    # F-11: customer 0 means "not logged in", same as an empty id
     df = df.withColumn("customer_id",
                        F.when(F.col("customer_id") == 0, F.lit(None)).otherwise(F.col("customer_id")))
     return df
@@ -418,11 +433,11 @@ def check_event_types(df):
 
 
 def clean_events(raw, month=None, products=None):
-    """Keep one copy per event_id (F-03), keep events inside the window (F-14) / month.
+    """Keep one copy per event_id (F-05), keep events inside the window (F-16) / month.
     products fills the category column (mid-lab change); search events have no product.
 
     One shuffle, by event day (tuning, 2026-12-16): the copies of a duplicated event are
-    identical (data_findings F-03), so they always share a day. Moving rows by day once
+    identical (data_findings F-05), so they always share a day. Moving rows by day once
     lets the duplicate check run inside each day AND leaves each day's rows together for
     the by-day table write, instead of a second full shuffle by day before writing.
     If one event_id ever appeared on two different days, both rows would survive;

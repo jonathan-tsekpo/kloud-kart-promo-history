@@ -82,7 +82,7 @@ def main(spark, args, log):
             tot[i] += float(r[k] or 0)
     lines.append(f"| **Total** | | **{int(tot[0]):,}** | **{money(tot[1])}** | **{money(tot[2])}** | "
                  f"**{money(tot[3])}** | **{money(tot[4])}** |")
-    lines += ["", "Delivered net = delivered, non-free-gift lines (the sales rule, data_findings F-05)."]
+    lines += ["", "Delivered net = delivered, non-free-gift lines (the sales rule, data_findings F-07)."]
 
     os.makedirs(OUT_DIR, exist_ok=True)
     path = f"{OUT_DIR}/corrections_{before}.md"

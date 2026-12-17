@@ -2,6 +2,9 @@
 Table maintenance for the two big curated tables, with before/after evidence:
 
 1. Compaction    (rewrite_data_files)  - many small files -> fewer target-size files
+   + manifest rewrite (rewrite_manifests) - every rerun adds small metadata files that
+     each later read and write must open; this merges them (added 2026-12-17, when
+     month reruns had slowed from 107 s to about 230 s with nothing else changed)
 2. Snapshot expiry (expire_snapshots)  - keep the last RETAIN_LAST snapshots and
                                           anything newer than EXPIRE_DAYS
 3. Orphan clean-up (remove_orphan_files) - files no snapshot points to, e.g. left
@@ -34,8 +37,10 @@ def stats(spark, t):
                   f"coalesce(avg(file_size_in_bytes), 0) AS avg_bytes FROM {t}.files").first()
     s = spark.sql(f"SELECT count(*) AS n FROM {t}.snapshots").first()
     tags = spark.sql(f"SELECT count(*) AS n FROM {t}.refs WHERE type = 'TAG'").first()
+    m = spark.sql(f"SELECT count(*) AS n FROM {t}.manifests").first()
     return {"data_files": f["files"], "mb": round(f["bytes"] / 1e6, 1),
-            "avg_file_mb": round(f["avg_bytes"] / 1e6, 2), "snapshots": s["n"], "tags": tags["n"]}
+            "avg_file_mb": round(f["avg_bytes"] / 1e6, 2), "snapshots": s["n"], "tags": tags["n"],
+            "manifests": m["n"]}
 
 
 def main(spark, args, log):
@@ -52,6 +57,10 @@ def main(spark, args, log):
         r = spark.sql(f"CALL lake.system.rewrite_data_files(table => '{ident}')").first()
         log.step(f"{ident} compacted", rewritten_files=r["rewritten_data_files_count"],
                  added_files=r["added_data_files_count"])
+
+        r = spark.sql(f"CALL lake.system.rewrite_manifests(table => '{ident}')").first()
+        log.step(f"{ident} manifests rewritten", rewritten=r["rewritten_manifests_count"],
+                 added=r["added_manifests_count"])
 
         r = spark.sql(f"CALL lake.system.expire_snapshots(table => '{ident}', "
                       f"older_than => TIMESTAMP '{expire_before}', retain_last => {args.retain_last})").first()

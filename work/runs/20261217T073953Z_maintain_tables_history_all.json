@@ -1,0 +1,101 @@
+{
+  "job": "maintain_tables",
+  "copy": "history",
+  "scope": "all",
+  "started_utc": "2026-12-17T07:39:53.994505+00:00",
+  "status": "ok",
+  "steps": [
+    {
+      "step": "kk.events before",
+      "seconds": 8.4,
+      "data_files": 730,
+      "mb": 1413.4,
+      "avg_file_mb": 1.94,
+      "snapshots": 38,
+      "tags": 0,
+      "manifests": 4
+    },
+    {
+      "step": "kk.events compacted",
+      "seconds": 0.8,
+      "rewritten_files": 0,
+      "added_files": 0
+    },
+    {
+      "step": "kk.events manifests rewritten",
+      "seconds": 3.4,
+      "rewritten": 4,
+      "added": 1
+    },
+    {
+      "step": "kk.events snapshots expired",
+      "seconds": 7.9,
+      "deleted_data_files": 0,
+      "deleted_manifest_files": 0
+    },
+    {
+      "step": "kk.events orphans removed",
+      "seconds": 7.5,
+      "files": 0
+    },
+    {
+      "step": "kk.events after",
+      "seconds": 1.3,
+      "data_files": 730,
+      "mb": 1413.4,
+      "avg_file_mb": 1.94,
+      "snapshots": 39,
+      "tags": 0,
+      "manifests": 1
+    },
+    {
+      "step": "kk.order_lines before",
+      "seconds": 0.8,
+      "data_files": 729,
+      "mb": 96.1,
+      "avg_file_mb": 0.13,
+      "snapshots": 63,
+      "tags": 6,
+      "manifests": 5
+    },
+    {
+      "step": "kk.order_lines compacted",
+      "seconds": 0.1,
+      "rewritten_files": 0,
+      "added_files": 0
+    },
+    {
+      "step": "kk.order_lines manifests rewritten",
+      "seconds": 0.8,
+      "rewritten": 5,
+      "added": 1
+    },
+    {
+      "step": "kk.order_lines snapshots expired",
+      "seconds": 4.9,
+      "deleted_data_files": 0,
+      "deleted_manifest_files": 0
+    },
+    {
+      "step": "kk.order_lines orphans removed",
+      "seconds": 8.8,
+      "files": 0
+    },
+    {
+      "step": "kk.order_lines after",
+      "seconds": 0.9,
+      "data_files": 729,
+      "mb": 96.1,
+      "avg_file_mb": 0.13,
+      "snapshots": 64,
+      "tags": 6,
+      "manifests": 1
+    }
+  ],
+  "conf": [],
+  "namespace": "lake.kk",
+  "no_prune": false,
+  "spark_app_id": "local-1797493188319",
+  "finished_utc": "2026-12-17T07:40:39.561189+00:00",
+  "total_seconds": 45.6
+}

@@ -4,11 +4,11 @@ lake.kk.promo_performance: one row per promotion, what it did against normal day
 Window:   the promotion's own start..end, on its category (ALL = every category).
 Baseline: the same clock hours on the 4 nearest EARLIER ordinary days, looking at
           most 30 days back. Ordinary = no promotion that day and not 12-13 July
-          2025 (F-06). Decided 2026-12-16.
-Sales:    delivered lines only (F-05), free gifts excluded. Corrections already
+          2025 (F-08). Decided 2026-12-16.
+Sales:    delivered lines only (F-07), free gifts excluded. Corrections already
           applied (run apply_corrections.py first).
 Flag:     is_month_end = window in a month's last 5 days, so many of its orders
-          were still pending at export (F-05). Reported, not estimated.
+          were still pending at export (F-07). Reported, not estimated.
 
 Full run: rebuilds the whole table (74 rows). One-month run (--month): recomputes
 only the promotions whose own window or comparison days overlap that month, and
@@ -109,14 +109,20 @@ def build(spark, promos, products, order_lines, events, codes=None):
 
     # category from the catalogue for every row (older rows have category null in the tables)
     ol = in_window(order_lines.drop("category").join(cat, "product_id", "left"), "order_ts", "order_date", w)
-    sale = F.col("is_sale") & ~F.col("is_free_gift")
+    # F-01: lines of BULK_QTY+ units (one bulk buyer) stay in the tables but not in lift;
+    # how much was left out is reported per promotion (bulk_lines, bulk_revenue_ghs)
+    delivered = F.col("is_sale") & ~F.col("is_free_gift")
+    bulk = delivered & (F.col("quantity") >= K.BULK_QTY)
+    sale = delivered & (F.col("quantity") < K.BULK_QTY)
     o = ol.groupBy("w_code", "kind", "w_date").agg(
         F.countDistinct(F.when(sale, F.col("order_id"))).alias("orders"),
         F.sum(F.when(sale, F.col("quantity")).otherwise(0)).alias("units"),
         F.sum(F.when(sale, F.col("net_ghs")).otherwise(0)).alias("revenue_ghs"),
         F.sum(F.when(sale, F.col("discount_ghs")).otherwise(0)).alias("discount_ghs"),
         F.sum(F.when(F.col("status") == "pending", 1).otherwise(0)).alias("pending_lines"),
-        F.count("*").alias("all_lines"))
+        F.count("*").alias("all_lines"),
+        F.sum(F.when(bulk, 1).otherwise(0)).alias("bulk_lines"),
+        F.sum(F.when(bulk, F.col("net_ghs")).otherwise(0)).alias("bulk_revenue_ghs"))
 
     ev = in_window(events.drop("category").join(cat, "product_id", "left"), "event_ts", "event_date", w)
     e = ev.groupBy("w_code", "kind", "w_date").agg(
@@ -125,7 +131,7 @@ def build(spark, promos, products, order_lines, events, codes=None):
         F.sum(F.when(F.col("event_type") == "purchase", 1).otherwise(0)).alias("purchase_events"))
 
     metrics = ["orders", "units", "revenue_ghs", "discount_ghs", "pending_lines", "all_lines",
-               "views", "add_to_cart", "purchase_events"]
+               "bulk_lines", "bulk_revenue_ghs", "views", "add_to_cart", "purchase_events"]
     per_day = (w.select("w_code", "kind", "w_date")
                .join(o, ["w_code", "kind", "w_date"], "left")
                .join(e, ["w_code", "kind", "w_date"], "left")

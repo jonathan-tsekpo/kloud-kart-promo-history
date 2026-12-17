@@ -2,7 +2,7 @@
 Raw order exports -> lake.kk.order_lines (latest export of each line wins).
 
 Full run replaces every month; --month YYYY-MM replaces only that month
-(selected by ORDER time, not by export file: F-11). Finance's corrections are
+(selected by ORDER time, not by export file: F-13). Finance's corrections are
 applied afterwards by apply_corrections.py, so a month rerun must be followed
 by apply_corrections.py for the same month (run_all.py does both).
 

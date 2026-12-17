@@ -1,4 +1,56 @@
-# Module 5A resources: Kloud Kart history lab
+# Kloud Kart promotion history (lab 05A)
+
+Two years of Kloud Kart's clickstream and order exports, diagnosed, cleaned into Iceberg tables,
+and turned into a per-promotion performance table, plus the measurements and decisions behind it.
+
+**Read first:** [`data_findings.md`](data_findings.md) (what is wrong with the exports),
+[`client_memo.md`](client_memo.md) (the one-page answer for Nana),
+[`runtime_report.md`](runtime_report.md) (measurements), [`decisions/`](decisions) (ADR-001 to ADR-004),
+[`improvement.md`](improvement.md), [`runbooks/recovery.md`](runbooks/recovery.md).
+
+## 0. Rebuild everything from a fresh clone
+
+Prerequisites, environment and generator are as provided (sections 1–6 below). In order:
+
+```bash
+cp .env.example .env                       # set COHORT (and a JUPYTER_TOKEN of your own)
+docker compose up -d
+docker compose exec spark bash -c 'python /home/jovyan/tools/generate_history.py --cohort "$COHORT" --out /home/jovyan/data/history'
+
+# the whole pipeline: tables, mid-lab changes, reference, order lines, corrections, events,
+# promotion table, reconciliation (stops with "PIPELINE STOPPED" if anything does not add up)
+docker compose exec spark spark-submit /home/jovyan/work/jobs/run_all.py --copy history
+
+# one month on its own (by order/event time; corrections for that month re-applied)
+docker compose exec spark spark-submit /home/jovyan/work/jobs/run_all.py --copy history --month 2025-11
+
+# checks and audit
+docker compose exec spark spark-submit /home/jovyan/work/jobs/check_tables.py --copy history
+docker compose exec spark spark-submit /home/jovyan/work/jobs/audit_corrections.py --copy history
+docker compose exec spark spark-submit /home/jovyan/work/jobs/maintain_tables.py --copy history
+
+# the single-machine alternative on the 2 GB laptop, and the cross-check against the table
+docker compose --profile baseline run --rm --entrypoint pip pandas install --target /home/jovyan/work/.pylib duckdb==2.0.1
+docker compose --profile baseline run --rm --entrypoint python pandas /home/jovyan/work/baseline/run_measured.py --job duckdb history
+docker compose exec spark spark-submit /home/jovyan/work/jobs/compare_promo.py --copy history
+```
+
+Expected (cohort as given): 5,310,290 raw order lines → 5,089,479 curated; 107,923,388 raw events →
+107,493,310 curated; 1,884 corrections applied, 5 quarantined; 74 promotions; `compare_promo` reports
+0 differing metrics. Every run writes a summary to `work/runs/`.
+
+| Folder | What is in it |
+|---|---|
+| `work/diagnosis/` | read-only diagnosis scripts 00–05 and their outputs (`out/history/`) |
+| `work/jobs/` | the pipeline and its tools (see `work/jobs/README.md`) |
+| `work/baseline/` | Pandas and single-machine (DuckDB) runs with peak memory |
+| `work/runs/`, `work/measure/`, `work/audit/` | run summaries, stage reports and layout experiment, correction audits |
+
+No secrets are committed: `.env` is git-ignored and only `.env.example` (empty values) is in the repo.
+
+---
+
+# Environment as provided
 
 Everything runs on your own machine in Docker. You need Docker Desktop (or
 Docker Engine with Compose v2), about 8 GB of free RAM and about 12 GB of free

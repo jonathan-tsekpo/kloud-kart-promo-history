@@ -4,7 +4,7 @@
 - **Date:** 2026-12-17
 - **Decision owner:** Jonathan Tsekpo
 
-> DRAFT for review. Built from Jonathan's verdict (16 Dec 23:23, flip point 23:50) and recorded runs only. One point is marked **[Jonathan to confirm]**.
+> DRAFT for review. Built from Jonathan's verdict (16 Dec 23:23, flip point 23:50, table format confirmed 17 Dec 05:44) and recorded runs only.
 
 ## Context
 
@@ -24,7 +24,7 @@ We tested the same job, raw exports in and the 74-row promotion table out, on a 
 
 ## Decision
 
-We conclude that Kloud Kart does not need distributed processing for this workload at today's volume, and very likely not at triple. One machine computes the promotion results faster than Spark on twice the hardware. The point to change is when that machine runs out of memory, which on the 2 GB laptop we estimate at about 3× today. **[Jonathan to confirm:]** we would keep the table format's guarantees (all-or-nothing writes, before/after versions for the auditor, one-month reruns) whichever engine does the computing.
+We conclude that Kloud Kart does not need distributed processing for this workload at today's volume, and very likely not at triple. One machine computes the promotion results faster than Spark on twice the hardware. The point to change is when that machine runs out of memory, which on the 2 GB laptop we estimate at about 3× today. We would keep the table format's guarantees (all-or-nothing writes, before/after versions for the auditor, one-month reruns) whichever engine does the computing.
 
 ## Alternatives considered
 

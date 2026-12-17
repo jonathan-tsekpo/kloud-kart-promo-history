@@ -1,7 +1,7 @@
 """
 Apply Finance's correction list to lake.kk.order_lines with MERGE INTO.
 
-Rules (data_findings F-02, F-12, F-13; mid-lab change: each corrected line also gets
+Rules (data_findings F-04, F-14, F-15; mid-lab change: each corrected line also gets
 correction_reason and correction_raised_on, so it says why):
 - A correction REPLACES the line's discount (never adds to it), so applying the
   list twice changes nothing.
