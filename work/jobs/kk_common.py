@@ -316,6 +316,16 @@ def read_order_lines(spark, root):
     return df
 
 
+def app_clock_fixed(ts="order_ts"):
+    """F-02: the order time with the app gateway's 1-hour lag taken off. One definition,
+    used by the loader AND the reconciliation, so a month means the same rows in both
+    (added 2026-12-17: the month check found reconcile still counting by the recorded time)."""
+    return F.when((F.col("channel") == CLOCK_FIX_CHANNEL)
+                  & (F.col(ts) >= F.lit(CLOCK_FIX_FROM).cast("timestamp"))
+                  & (F.col(ts) < F.lit(CLOCK_FIX_UNTIL).cast("timestamp")),
+                  F.col(ts) - F.expr("INTERVAL 1 HOUR")).otherwise(F.col(ts))
+
+
 def clean_order_lines(raw, products=None):
     """Apply the decided rules: latest export wins (F-03), window filter, derived columns.
     products (product_id, category) fills the category column (mid-lab change); without it
@@ -327,11 +337,7 @@ def clean_order_lines(raw, products=None):
             .filter(F.col("_rk") == 1).drop("_rk")
             .withColumn("order_ts", F.col("order_ts").cast("timestamp"))
             .withColumn("order_ts_exported", F.col("order_ts"))                  # as exported
-            .withColumn("order_ts", F.when(                                      # F-02 clock fix
-                (F.col("channel") == CLOCK_FIX_CHANNEL)
-                & (F.col("order_ts") >= F.lit(CLOCK_FIX_FROM).cast("timestamp"))
-                & (F.col("order_ts") < F.lit(CLOCK_FIX_UNTIL).cast("timestamp")),
-                F.col("order_ts") - F.expr("INTERVAL 1 HOUR")).otherwise(F.col("order_ts")))
+            .withColumn("order_ts", app_clock_fixed())                           # F-02 clock fix
             .withColumn("exported_at", F.col("exported_at").cast("timestamp"))
             .filter(ts_range("order_ts", WINDOW_START, WINDOW_END_EXCL))
             .withColumn("order_date", F.to_date("order_ts"))

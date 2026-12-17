@@ -4,8 +4,6 @@
 - **Date:** 2026-12-16
 - **Decision owner:** Jonathan Tsekpo
 
-> DRAFT for review. Built from Jonathan's decision (16 Dec 23:50, options c + a) and recorded stage reports only.
-
 ## Context
 
 The clickstream arrives in two shapes (My record, history copy):

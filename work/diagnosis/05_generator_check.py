@@ -1,6 +1,6 @@
 """
 05 - checks for three things found by READING generate_history.py after data_findings.md
-was drafted (Jonathan's rule, 15 Dec: the generator is read only afterwards, as a check;
+was drafted (rule set at the start of the diagnosis: the generator is read only afterwards, as a check;
 anything found this way is labelled so). Read-only, on the curated tables; aggregates only.
 
   G1  App orders' clock: order time minus purchase-event time, by channel and month

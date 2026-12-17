@@ -1,8 +1,8 @@
 # Recovery runbook — Kloud Kart history pipeline
 
 > For whoever is on call. You do not need to have read the code.
-> Every command runs in PowerShell from the `resources Module 05A` folder, with the
-> containers up (`docker compose up -d`). Draft 2026-12-16, written before the drills;
+> Every command runs in PowerShell from the repository root, with the
+> containers up (`docker compose up -d`). Written 2026-12-16, before the drills;
 > updated after each drill (see "Changes to this runbook").
 
 ## 0. What you are looking after
@@ -34,7 +34,7 @@
 | See what Spark is doing | http://localhost:4040 while a job runs; finished jobs: `docker compose --profile history up -d spark-history`, then http://localhost:18080 |
 
 **Healthy:** in the Spark UI the stage progress bars move; `docker stats` shows CPU well above 100%.
-A full rebuild spends about 9 of its 15 minutes writing events. That is normal.
+A full rebuild spends about 7 of its 12–17 minutes writing events. That is normal.
 **Stuck:** no stage progress and CPU near 0% for 10 minutes, or memory pinned at the 6 GB limit.
 Stop the job and go to section 3.
 
@@ -97,11 +97,14 @@ docker compose exec spark spark-submit /home/jovyan/work/jobs/run_all.py --copy 
 ```
 
 - **What it touches:** only that month's rows in `order_lines` and `events` (selected by order/event
-  time, not by export file), Finance's corrections for that month, and the small tables it always
-  rebuilds (`products`, `promotions`, `promo_performance`). Other months' files are not rewritten.
+  time, not by export file), Finance's corrections for that month, the promotions in `promo_performance` whose window or
+  comparison days touch that month, and `products` / `promotions` only if their source files changed.
+  Other months' files are not rewritten.
 - It reads clickstream files that arrived up to 7 days after the month ended (late events).
 - **Check after:** the run is `ok`; in `ops.py history --table order_lines` the newest snapshot's
-  `total` equals the total before the rerun (a rerun replaces, never adds).
+  `total` equals the total before the rerun (a rerun replaces, never adds). For proof row by row,
+  run `month_rerun_check.py mark --month <month>` before the rerun and `compare --month <month>` after it:
+  it compares the month's rows with the version before, and checks every other month is untouched.
 - **Do not** run a month rerun with `--copy dev` on the history tables: `dev` and `history` share
   the same tables, and you would mix the 2% sample into the real data.
 
@@ -132,7 +135,22 @@ that: it keeps history moving forwards), or if the good snapshot has been expire
 **Watch out:** rolling `order_lines` back to a snapshot *before* the corrections were applied also
 removes the corrections. Re-run `apply_corrections.py --copy history` afterwards if they were good.
 Snapshots are kept for at least 7 days and the last 10 are always kept (`maintain_tables.py`).
-Older ones cannot be rolled back to.
+Older ones cannot be rolled back to, except the bookmarked ones below.
+
+### 6a. An auditor asks what Finance's corrections changed
+
+Every correction run that changes lines bookmarks `order_lines` just before and just after
+(`corr_<month or all>_<time>_before` / `_after`, kept 2 years, never expired by maintenance).
+
+```powershell
+# newest correction run: lines, discount and delivered sales before vs after, by reason and promotion
+docker compose exec spark spark-submit /home/jovyan/work/jobs/audit_corrections.py --copy history
+# a specific run (the report lists every bookmark)
+docker compose exec spark spark-submit /home/jovyan/work/jobs/audit_corrections.py --copy history --tag corr_202603_20261217T052022Z_before
+```
+
+The report is saved in `work/audit/`. To roll `order_lines` back to a bookmark, use its snapshot id
+(listed in the report) with section 6.
 
 ## 7. Clean up after a failed write (orphan files)
 
@@ -163,10 +181,21 @@ and snapshot expiry) refuses anything younger than 24 hours, which is why the he
   `order_lines` (discounts back to the raw export) and re-applies the corrections about 10–25 s later.
   If a run is killed in between, `order_lines` shows uncorrected discounts for that scope until the
   run is repeated (section 3, step 4). Each table on its own is never half-written.
-- `promo_performance` is rebuilt at the end of every run; if a run dies before that step it shows
-  the previous run's figures.
+- `promo_performance` is rebuilt at the end of every full run (a month run recomputes only the
+  promotions whose window or comparison days touch that month); if a run dies before that step it
+  shows the previous run's figures.
+- A month run reloads products and promotions only if their source files changed (fingerprint
+  stored on the table). After editing the promotion calendar, run a full rebuild or `load_reference.py`.
 - `dev` and `history` load into the same tables (section 5).
 - Time travel only reaches snapshots that have not been expired (section 6).
+
+## 9. After an incident or drill
+
+Within a day, write a blameless post-mortem from `postmortems/TEMPLATE.md` as
+`postmortems/<date>-<what-happened>.md`. Save the raw evidence you looked at (output of
+`ops.py runs` and `ops.py history`, the `PIPELINE STOPPED` message, counts before and after) in
+`work/drills/<date>-<what-happened>/`, and name the run summaries in `work/runs/` that belong to it.
+Then add a line below for anything this runbook got wrong.
 
 ## Changes to this runbook
 
@@ -175,3 +204,7 @@ and snapshot expiry) refuses anything younger than 24 hours, which is why the he
 | 2026-12-16 | First version | Written before the drills |
 | 2026-12-16 | Section 7: own orphan clean-up (`ops.py orphans`), minimum age 15 min | Rehearsal: Iceberg's procedure refuses ages under 24 h |
 | 2026-12-16 | Section 1: `docker stats` finds the container itself | The old container name depended on the folder name and would fail in a fresh clone |
+| 2026-12-17 | Section 6a: audit report and correction bookmarks | Improvement: before/after evidence must survive snapshot expiry |
+| 2026-12-17 | Section 8: month runs recompute only affected promotions; reference reload only on change | Month rerun work cut to meet the 3-minute target |
+| 2026-12-17 | Section 9: where post-mortems and drill evidence go | So a reviewer finds them from the runbook |
+| 2026-12-17 | Sections 1 and 5: rebuild timings after tuning; what a month run touches; row-by-row check | The month check found the reconciliation counting app orders by the uncorrected time (fixed); section 5 described the month run as it was before tuning |

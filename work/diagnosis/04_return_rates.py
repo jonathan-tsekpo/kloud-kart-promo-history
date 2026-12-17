@@ -12,7 +12,7 @@ Plus pending by day of month (is "pending" just orders near the export date?).
 
 Read-only. Aggregates only. Output in work/diagnosis/out/<copy>/04_return_rates.txt
 
-Run (PowerShell, from the 05A folder):
+Run (PowerShell, from the repository root):
     docker compose exec spark spark-submit /home/jovyan/work/diagnosis/04_return_rates.py dev
 """
 import os

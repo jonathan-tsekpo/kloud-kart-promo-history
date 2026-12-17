@@ -6,7 +6,7 @@ and turned into a per-promotion performance table, plus the measurements and dec
 **Read first:** [`data_findings.md`](data_findings.md) (what is wrong with the exports),
 [`client_memo.md`](client_memo.md) (the one-page answer for Nana),
 [`runtime_report.md`](runtime_report.md) (measurements), [`decisions/`](decisions) (ADR-001 to ADR-004),
-[`improvement.md`](improvement.md), [`runbooks/recovery.md`](runbooks/recovery.md).
+[`improvement.md`](improvement.md), [`runbooks/recovery.md`](runbooks/recovery.md), [`postmortems/`](postmortems).
 
 ## 0. Rebuild everything from a fresh clone
 
@@ -33,6 +33,13 @@ docker compose exec spark spark-submit /home/jovyan/work/jobs/maintain_tables.py
 docker compose --profile baseline run --rm --entrypoint pip pandas install --target /home/jovyan/work/.pylib duckdb==2.0.1
 docker compose --profile baseline run --rm --entrypoint python pandas /home/jovyan/work/baseline/run_measured.py --job duckdb history
 docker compose exec spark spark-submit /home/jovyan/work/jobs/compare_promo.py --copy history
+
+# optional evidence runs (results in work/measure/; test copies go to lake.kk_lab, real tables untouched)
+docker compose exec spark spark-submit /home/jovyan/work/jobs/month_rerun_check.py mark --month 2026-03
+docker compose exec spark spark-submit /home/jovyan/work/jobs/run_all.py --copy history --month 2026-03
+docker compose exec spark spark-submit /home/jovyan/work/jobs/month_rerun_check.py compare --month 2026-03
+docker compose exec spark spark-submit /home/jovyan/work/jobs/layout_experiment.py --copy history
+docker compose exec spark spark-submit /home/jovyan/work/jobs/layout_compression_experiment.py --copy history
 ```
 
 Expected (cohort as given): 5,310,290 raw order lines → 5,089,479 curated; 107,923,388 raw events →
@@ -44,7 +51,10 @@ Expected (cohort as given): 5,310,290 raw order lines → 5,089,479 curated; 107
 | `work/diagnosis/` | read-only diagnosis scripts 00–05 and their outputs (`out/history/`) |
 | `work/jobs/` | the pipeline and its tools (see `work/jobs/README.md`) |
 | `work/baseline/` | Pandas and single-machine (DuckDB) runs with peak memory |
-| `work/runs/`, `work/measure/`, `work/audit/` | run summaries, stage reports and layout experiment, correction audits |
+| `work/runs/`, `work/measure/`, `work/audit/` | run summaries; stage reports, layout experiments and month-rerun checks; correction audits |
+| `runbooks/recovery.md` | on-call runbook: did it finish, recover, rerun a month, roll back, audit |
+| `postmortems/` | one blameless post-mortem per drill or incident |
+| `work/drills/` | raw evidence behind each post-mortem |
 
 No secrets are committed: `.env` is git-ignored and only `.env.example` (empty values) is in the repo.
 

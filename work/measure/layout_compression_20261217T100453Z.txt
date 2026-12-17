@@ -1,0 +1,58 @@
+Layout experiment 2: compression, small files, maintenance  2026-12-17 10:04 UTC  app local-1797501890698
+source: lake.kk.events, 2026-07-03 .. 2026-10-01 (exclusive), partitioned by day
+real table codec: property zstd, in its files ZSTD
+Spark UI for 'MB read': http://2075ad03e152:4040/api/v1/applications/local-1797501890698/stages
+
+Copies (16,034,761 rows each)
+  copy         codec (property / in files)     files       MB   avg MB  write s
+  ev90_zstd    zstd / ZSTD                        90    204.0    2.266     61.5
+  ev90_snappy  snappy / SNAPPY                    90    314.8    3.498     37.8
+  ev90_gzip    gzip / GZIP                        90    231.6    2.574     41.1
+  ev90_none    uncompressed / UNCOMPRESSED        90    507.6    5.640     34.3
+  ev90_small   zstd / ZSTD                     3,600    322.1    0.089     63.7
+
+Part A: the five copies
+query                        copy                files MB planned  MB read  cold s       warm s (2-4)  median
+Q1 90 days by day+category   ev90_zstd              90      204.0      0.7    3.60   1.74, 1.61, 1.71    1.71
+Q1 90 days by day+category   ev90_snappy            90      314.8      0.7    1.93   1.85, 2.52, 2.10    2.10
+Q1 90 days by day+category   ev90_gzip              90      231.6      0.7    2.46   1.70, 2.17, 3.18    2.17
+Q1 90 days by day+category   ev90_none              90      507.6      0.7    1.92   1.39, 1.70, 1.66    1.66
+Q1 90 days by day+category   ev90_small          3,600      322.1     15.6   12.08   8.28, 8.92, 7.74    8.28
+                             same answer on every copy: True
+Q2 one day by category       ev90_zstd               1        2.1      0.0    0.31   0.13, 0.09, 0.12    0.12
+Q2 one day by category       ev90_snappy             1        3.3      0.0    0.11   0.10, 0.09, 0.11    0.10
+Q2 one day by category       ev90_gzip               1        2.4      0.0    0.14   0.11, 0.15, 0.09    0.11
+Q2 one day by category       ev90_none               1        5.3      0.0    0.18   0.10, 0.09, 0.09    0.09
+Q2 one day by category       ev90_small             40        3.3      0.2    0.27   0.13, 0.13, 0.13    0.13
+                             same answer on every copy: True
+Q3 every column, every row   ev90_zstd              90      204.0      0.7    7.21   4.78, 5.06, 4.82    4.82
+Q3 every column, every row   ev90_snappy            90      314.8      0.7    6.04   4.66, 4.78, 4.67    4.67
+Q3 every column, every row   ev90_gzip              90      231.6      0.7    6.27   5.21, 5.11, 5.95    5.21
+Q3 every column, every row   ev90_none              90      507.6      0.7    5.61   4.80, 4.37, 5.01    4.80
+Q3 every column, every row   ev90_small          3,600      322.1     15.6    9.55   8.89, 8.99, 9.28    8.99
+                             same answer on every copy: True
+
+Maintenance on ev90_small (the effect of each step)
+  before                  3,600 files in the table (322.1 MB) |  7,200 files on disk (324.7 MB) | 2 snapshots
+  after compaction           90 files in the table (250.8 MB) |  7,380 files on disk (577.4 MB) | 3 snapshots   (rewrote 3,600 files into 90, 32.3 s; the old files stay on disk for time travel)
+  after snapshot expiry      90 files in the table (250.8 MB) |    180 files on disk (252.8 MB) | 1 snapshots   (deleted 3,600 data files no kept snapshot needs; time travel to the pre-compaction version is now gone)
+  simulated orphan added     90 files in the table (250.8 MB) |    181 files on disk (255.3 MB) | 1 snapshots   (1 file on disk that no snapshot points to)
+  after orphan clean-up      90 files in the table (250.8 MB) |    180 files on disk (252.8 MB) | 1 snapshots   (removed 1 file(s): simulated-orphan-from-killed-write.parquet)
+  orphan gone from disk: True
+
+Part B: the small-files copy after compaction, against the one-file-per-day copy
+query                        copy                files MB planned  MB read  cold s       warm s (2-4)  median
+Q1 90 days by day+category   ev90_zstd              90      204.0      0.7    3.18   1.79, 1.58, 1.51    1.58
+Q1 90 days by day+category   ev90_small_compacted     90      250.8      0.7    1.88   1.77, 1.66, 1.69    1.69
+                             same answer on every copy: True
+Q2 one day by category       ev90_zstd               1        2.1      0.0    0.19   0.13, 0.10, 0.08    0.10
+Q2 one day by category       ev90_small_compacted      1        2.6      0.0    0.10   0.11, 0.09, 0.08    0.09
+                             same answer on every copy: True
+Q3 every column, every row   ev90_zstd              90      204.0      0.7    5.99   5.75, 5.74, 5.54    5.74
+Q3 every column, every row   ev90_small_compacted     90      250.8      0.7    5.99   5.63, 5.24, 4.93    5.24
+                             same answer on every copy: True
+
+files / MB planned = data files whose event_ts range overlaps the query (what the table
+plans to open). MB read = bytes Spark actually read (stage input, median of rounds 2-4).
+Cold = round 1; median of rounds 2-4 reported. Same machine, same container limits.
+All answers identical across copies: True

@@ -1,0 +1,16 @@
+Month rerun check 2026-03  2026-12-17 09:37 UTC
+before = versions marked 2026-12-17T09:34:58 UTC; last full rebuild before that: 20261217T081055Z_run_all_history_all.json
+runs of 2026-03 since the full rebuild: 20261217T093509Z_run_all_history_2026-03.json
+
+lake.kk.events  (snapshot 7912684975948951700 -> 1172415635333463336, rewritten: True)
+  2026-03: rows before 4,951,418, after 4,951,418; only before 0, only after 0 -> identical: True
+  every other month: before 102,541,892 rows, after 102,541,892 rows, checksum equal: True -> untouched: True
+
+lake.kk.order_lines  (snapshot 1538441352647834941 -> 3205992722974637983, rewritten: True)
+  2026-03: rows before 233,853, after 233,853; only before 0, only after 0 -> identical: True
+  every other month: before 4,855,626 rows, after 4,855,626 rows, checksum equal: True -> untouched: True
+
+lake.kk.promo_performance  (snapshot 6544722131609780177 -> 4554069641370897771, rewritten: True)
+  rows before 74, after 74; only before 0, only after 0 -> identical: True
+
+RESULT: month rerun gives the same rows as the full rebuild and leaves the rest untouched: True

@@ -6,7 +6,7 @@ Read-only on /home/jovyan/data. Aggregates only, plus business codes
 (promo codes, dates, reasons) -- no order ids or customer ids printed.
 Writes the same text to /home/jovyan/work/diagnosis/out/<copy>/02_crosscheck.txt
 
-Run (PowerShell, from the 05A folder):
+Run (PowerShell, from the repository root):
     docker compose exec spark spark-submit /home/jovyan/work/diagnosis/02_crosscheck.py dev
 """
 import os

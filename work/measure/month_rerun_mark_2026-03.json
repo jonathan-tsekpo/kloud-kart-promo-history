@@ -1,0 +1,10 @@
+{
+  "month": "2026-03",
+  "marked_utc": "2026-12-17T09:34:58.186614+00:00",
+  "last_full_rebuild": "20261217T081055Z_run_all_history_all.json",
+  "snapshots": {
+    "lake.kk.events": 7912684975948951700,
+    "lake.kk.order_lines": 1538441352647834941,
+    "lake.kk.promo_performance": 6544722131609780177
+  }
+}

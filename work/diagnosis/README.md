@@ -7,7 +7,7 @@ never order or customer ids.
 
 ## Run
 
-From the 05A folder, with `<copy>` = `dev` (2% sample, for trying scripts out)
+From the repository root, with `<copy>` = `dev` (2% sample, for trying scripts out)
 or `history` (full two-year export, the evidence):
 
 ```powershell

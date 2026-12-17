@@ -4,8 +4,6 @@
 - **Date:** 2026-12-17
 - **Decision owner:** Jonathan Tsekpo
 
-> DRAFT for review. Built from Jonathan's verdict (16 Dec 23:23, flip point 23:50, table format confirmed 17 Dec 05:44) and recorded runs only.
-
 ## Context
 
 Nana asked for a straight answer: does Kloud Kart need distributed processing for this work at today's volume and at triple it, and what would the cheaper alternative have been (Brief fact)?
@@ -35,7 +33,7 @@ We conclude that Kloud Kart does not need distributed processing for this worklo
   - It meets both targets at today's volume: full rebuild median 736.7 s (12.3 min), one month 106.8 s (1.8 min) (My record).
   - The same engine scales out to more machines if volume grows far beyond triple.
   - It also does streaming, which the next phase (5B) may need.
-- **Why rejected (as the reason to pay for distributed processing):**
+- **Why rejected:** not as the reason to pay for distributed processing:
   - At today's volume it is slower than one machine on less hardware: 244.0 s median for the promotion job against 41.4 s (My record).
   - At 2× its full rebuild took 2,740.9 s (45.7 min), far over the 20-minute target on this machine.
   - Most of its time went to overhead (file listing, shuffles, many small tasks), not to the volume of data.
@@ -70,11 +68,12 @@ We conclude that Kloud Kart does not need distributed processing for this worklo
   - The single-machine test covered the promotion job, not the whole pipeline (atomic table writes, corrections with before/after, month reruns).
   - Doing all of that on one machine is not measured here (Open question: which single-machine engine can write and time-travel the same table format, and how fast).
   - Moving off Spark also means rewriting the pipeline.
-- **The costs of being right:** if Kloud Kart stays on one machine, its team keeps a simpler tool with less to learn and operate. It gives up an engine that can spread across machines, so growth well beyond triple would need a migration later rather than just more machines.
+  - The single-machine comparison job names and casts the columns it uses; it does not check every file against a declared schema as the pipeline does (the brief's rule for the pipeline). Its answers matched.
+  - The costs of being right: staying on one machine keeps a simpler tool with less to learn and operate, but gives up an engine that can spread across machines. Growth well beyond triple would then need a migration rather than just more machines.
 - **What it costs the client if I am wrong:**
   - If memory grows faster than our straight line, the 2 GB laptop fails before 3×, as Pandas did: suddenly, with no partial result.
   - The warning sign is peak memory, which every measured run records.
-- **What would make me revisit this (the flip point):**
+- **What would make me revisit this:** the flip point.
   - Peak memory of the single-machine job passes about 90% of the machine it runs on. On the 2 GB laptop that is about 1,850 MiB, inferred at about 3× today; on a 16 GB laptop it would be much later.
   - Kloud Kart needs answers faster than one machine gives them, for example minute-level freshness (5B).
   - Flipping would mean Spark on more hardware, not this 4 CPU / 6 GB container, which already missed the rebuild target at 2×.

@@ -1,0 +1,40 @@
+{
+  "job": "spark_promo_from_raw",
+  "copy": "history",
+  "scope": "all",
+  "started_utc": "2026-12-17T09:53:47.907741+00:00",
+  "status": "ok",
+  "steps": [
+    {
+      "step": "reference + windows",
+      "seconds": 8.0,
+      "window_days": 308
+    },
+    {
+      "step": "order lines + corrections planned",
+      "seconds": 20.6,
+      "corrections": 1884
+    },
+    {
+      "step": "events planned (file layout checked)",
+      "seconds": 5.5,
+      "pruned": true
+    },
+    {
+      "step": "promotion table computed",
+      "seconds": 236.3,
+      "rows": 74
+    },
+    {
+      "step": "written",
+      "seconds": 0.1,
+      "path": "/home/jovyan/work/baseline/spark_promo_history.csv"
+    }
+  ],
+  "conf": [],
+  "namespace": "lake.kk",
+  "no_prune": false,
+  "spark_app_id": "local-1797501224119",
+  "finished_utc": "2026-12-17T09:58:18.415646+00:00",
+  "total_seconds": 270.5
+}

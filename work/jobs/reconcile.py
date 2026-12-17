@@ -39,7 +39,11 @@ def main(spark, args, log):
     result, problems = [], []
 
     # ---------------- order lines
-    raw_o = K.read_order_lines(spark, root).withColumn("order_ts", F.col("order_ts").cast("timestamp"))
+    # Same order time the loader files lines by: app orders with the clock fix (F-02).
+    # Without it a month run counts app orders near the month's edges in the wrong month.
+    raw_o = (K.read_order_lines(spark, root)
+             .withColumn("order_ts", F.col("order_ts").cast("timestamp"))
+             .withColumn("order_ts", K.app_clock_fixed()))
     if scope:
         raw_o = raw_o.filter(K.ts_range("order_ts", s, e))
     n_raw = raw_o.count()
@@ -51,7 +55,7 @@ def main(spark, args, log):
         cur_o = cur_o.filter(K.ts_range("order_ts", s, e))
     n_cur = cur_o.count()
     result += stages("order_lines", [
-        ("raw order lines", n_raw, "all export files" + (f", order time in {scope}" if scope else "")),
+        ("raw order lines", n_raw, "all export files" + (f", order time in {scope} (app clock fixed, F-02)" if scope else "")),
         ("latest export of each line", n_keys, "earlier copies superseded by a later export (F-03)"),
         ("inside history window", n_win, "order time outside 2024-10-01..2026-09-30"),
         ("curated order_lines", n_cur, "must equal the line above")])

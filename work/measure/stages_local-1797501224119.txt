@@ -1,0 +1,18 @@
+Application local-1797501224119  kk_spark_promo_from_raw_history_all  started 2026-12-17T09:53:43  total 275.2 s  (66 completed stages)
+
+ stage   wall s  tasks   input MB  shuf wr MB  shuf rd MB  spill mem MB  spill disk MB task p50 s   p95 s   max s  name
+    95    153.8      5        0.0         2.5       165.7           0.0            0.0      44.30   46.19   46.19  toPandas at /home/jovyan/work/jobs/spark_promo_from_raw.py:57
+    91    113.2      5        0.0         9.2       165.7           0.0            0.0      47.09   47.84   47.84  toPandas at /home/jovyan/work/jobs/spark_promo_from_raw.py:57
+    94    111.3     19        0.0         0.4     1,093.0           0.0            0.0       5.42   12.98   12.98  toPandas at /home/jovyan/work/jobs/spark_promo_from_raw.py:57
+    97    105.1      4        0.0         0.0         9.2           0.0            0.0       0.42    0.57    0.57  toPandas at /home/jovyan/work/jobs/spark_promo_from_raw.py:57
+    93     83.4     19        0.0         0.1     1,093.0           0.0            0.0       5.77   11.89   11.89  toPandas at /home/jovyan/work/jobs/spark_promo_from_raw.py:57
+    89     72.2    201        0.1         0.0         0.0           0.0            0.0       0.00    0.00    0.04  toPandas at /home/jovyan/work/jobs/spark_promo_from_raw.py:57
+    99     72.0      1        0.0         0.0         0.1           0.0            0.0       0.04    0.04    0.04  toPandas at /home/jovyan/work/jobs/spark_promo_from_raw.py:57
+    88     71.7    200        0.3         0.0         0.0           0.0            0.0       0.00    0.00    0.04  toPandas at /home/jovyan/work/jobs/spark_promo_from_raw.py:57
+    87     71.1    201        0.1         0.0         0.0           0.0            0.0       0.00    0.01    0.06  toPandas at /home/jovyan/work/jobs/spark_promo_from_raw.py:57
+    86     70.5    303       23.7     1,093.0         0.0           0.0            0.0       0.16    6.02   16.05  toPandas at /home/jovyan/work/jobs/spark_promo_from_raw.py:57
+   101     43.5      1        0.0         0.0         0.4           0.0            0.0       0.04    0.04    0.04  toPandas at /home/jovyan/work/jobs/spark_promo_from_raw.py:57
+    85      9.6    201        0.1         0.0         0.0           0.0            0.0       0.00    0.00    0.05  toPandas at /home/jovyan/work/jobs/spark_promo_from_raw.py:57
+
+All stages: input 27.0 MB, shuffle written 1,401.8 MB, spilled 0.0 MB (memory) / 0.0 MB (disk), tasks 3,450
+Wall times of stages can overlap; task max far above p50 means uneven work (skew).

@@ -7,7 +7,7 @@ Step 3 of the 05A data diagnosis: evidence for the duplicates & corrections ADR.
 
 Read-only. Aggregates only. Output also in work/diagnosis/out/<copy>/03_dupes_corrections.txt
 
-Run (PowerShell, from the 05A folder):
+Run (PowerShell, from the repository root):
     docker compose exec spark spark-submit /home/jovyan/work/diagnosis/03_dupes_corrections.py dev
 """
 import os

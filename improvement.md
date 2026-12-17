@@ -1,7 +1,5 @@
 # Improvement beyond the brief: Corrections the auditor can always check
 
-> DRAFT for review (2026-12-17). Built from Jonathan's choice (17 Dec 00:06, option a). Demonstrated on 17 Dec 05:20–05:35 (My record, `work/runs/20261217T05*`, `work/audit/`).
-
 ## The problem it solves
 
 The brief asks that Finance's corrections can be shown before and after "when an auditor asks" (Brief fact). The pipeline does that with time travel: every write keeps an older version of the table. Earlier, the corrected lines read 0.00 GHS of discount and 1,228,485.46 GHS of delivered sales before the correction, against 347,582.51 and 921,359.65 after (My record).
@@ -38,4 +36,4 @@ But old versions do not live forever. The maintenance job cleans up versions old
 
 - **Build:** about 1 hour, including a local test of the audit query on invented data. The bookmark commands worked first time on the lab machine.
 - **Storage:** each bookmark keeps the files of its version alive for 2 years. The order-lines table is 96.1 MB in total (My record, maintenance report), so a pair per correction run is small. Many full rebuilds with corrections would add up, and the retention period is the setting to revisit.
-- **Run time:** two extra metadata commits per correction run that changes lines, and none otherwise. The March rerun that created the first pair took 276.2 s, against 174.6 s for the March run before the improvement. The difference is mostly run-to-run noise on this machine: loading and checking steps it does not touch were also slower. Its own share, two bookmark commands, was not timed separately (see runtime_report.md).
+- **Run time:** two extra metadata commits per correction run that changes lines, and none otherwise. Not timed on their own. The March rerun that created the first pair took 276.2 s, against 174.6 s before the improvement, but on a morning when every run was slower, including steps the bookmarks do not touch. Later March reruns, each creating a pair, took 142.3–143.5 s (My record, 17 December from 10:43), so the bookmarks cost no visible time (runtime_report.md).

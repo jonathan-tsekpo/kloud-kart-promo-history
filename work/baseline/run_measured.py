@@ -3,7 +3,7 @@ Run Adwoa's Pandas script (unchanged) inside the 2 CPU / 2 GB "laptop" container
 record what the measurement report needs: wall time, exit code, peak memory, and
 whether it was killed for memory. Appends one row to work/baseline/runs.csv.
 
-From the 05A folder (PowerShell):
+From the repository root (PowerShell):
     docker compose --profile baseline run --rm --entrypoint python pandas /home/jovyan/work/baseline/run_measured.py dev
     docker compose --profile baseline run --rm --entrypoint python pandas /home/jovyan/work/baseline/run_measured.py history
     ... run_measured.py history --job duckdb      # the DuckDB alternative instead of Adwoa's script

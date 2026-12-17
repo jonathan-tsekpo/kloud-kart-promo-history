@@ -7,7 +7,7 @@ Prints AGGREGATES ONLY (counts, ranges, value shapes) -- no order ids,
 customer ids or other row-level values -- and writes the same text to
 /home/jovyan/work/diagnosis/out/<copy>/01_profile.txt
 
-Run (PowerShell, from the 05A folder):
+Run (PowerShell, from the repository root):
     docker compose exec spark spark-submit /home/jovyan/work/diagnosis/01_profile.py dev
 """
 import glob

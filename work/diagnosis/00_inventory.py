@@ -7,7 +7,7 @@ it never changes, moves or deletes anything under /home/jovyan/data.
 Prints to the screen and writes the same text to
 /home/jovyan/work/diagnosis/out/<copy>/00_inventory.txt
 
-Run (PowerShell, from the 05A folder):
+Run (PowerShell, from the repository root):
     docker compose exec spark python /home/jovyan/work/diagnosis/00_inventory.py dev
     docker compose exec spark python /home/jovyan/work/diagnosis/00_inventory.py history
 """

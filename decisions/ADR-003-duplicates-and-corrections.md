@@ -4,8 +4,6 @@
 - **Date:** 2026-12-16
 - **Decision owner:** Jonathan Tsekpo
 
-> DRAFT for review. Built from Jonathan's decisions in the lab log (15 Dec 14:27; 16 Dec 09:00, 10:32, ~10:35) and recorded runs only.
-
 ## Context
 
 The exports deliver some records more than once, and Finance sends a separate list of fixes. Counted naively, both inflate the numbers Nana sees (data_findings F-03, F-05, F-14, F-15).
@@ -64,8 +62,8 @@ For each order line we keep the copy with the latest export time. For each event
 
 - **What this buys:**
   - Every order line and event is counted once. Reconciliation shows every removed row with its reason (data_findings).
-  - Corrections as replacements are safe to run again: the 2 repeated rows change nothing. Applied additively, they would have added 230.00 GHS twice (My record).
-  - A rerun of a month re-applies that month's corrections in the same run. March 2026: 1,884 lines re-applied by the merge (My record).
+  - Corrections as replacements are safe to run again: the 2 repeated rows change nothing. Applied additively, they would have added 230.00 GHS of discount too much (My record).
+  - A rerun of a month re-applies that month's corrections in the same run. March 2026: 1,884 lines re-applied by the merge, and the month's rows afterwards identical to the full rebuild, row by row (My record, `month_rerun_check.py`).
   - An auditor can see both versions. At the snapshot before the corrections, the 1,884 lines carry 0.00 GHS of discount and 1,228,485.46 GHS of delivered net revenue; afterwards, 347,582.51 and 921,359.65 (My record, time travel).
 - **What this costs:**
   - "Latest export wins" trusts the export time. A late re-export of *older* data would override newer data.
@@ -79,7 +77,7 @@ For each order line we keep the copy with the latest export time. For each event
   - Finance or the exporter says export times are not reliable.
   - A status ever moves backwards between two exports.
   - Finance starts sending corrections as amounts to add, not values to set.
-  - The auditor needs the "before" numbers for longer than snapshots are kept (maintenance keeps 7 days / the last 10 snapshots). We would then tag the snapshot before each correction run so it is never expired.
+  - Two years of correction bookmarks turns out too short for the auditor, or too costly in storage. (The original revisit point, "before" numbers lost when snapshots expire after 7 days, was acted on 17 December: every correction run now bookmarks the versions before and after for two years; improvement.md.)
 
 ## What this survives
 
@@ -87,4 +85,4 @@ For each order line we keep the copy with the latest export time. For each event
 - **A rerun of the whole pipeline or one month:** corrections are re-applied as replacements; the repeated rows add nothing.
 - **A correction list with shifted or broken columns:** the rows are unreadable, more than 1% is unusable, and the run stops before applying anything. The list is in `corrections_quarantine`.
 - **A run killed mid-merge:** the merge is one atomic commit, so lines are either all corrected or all not (runbook §3).
-- **An auditor's question months later:** only while the "before" snapshot is retained (see revisit).
+- **An auditor's question months later:** each correction run's before and after versions are bookmarked for two years and survived an aggressive clean-up on the 2× test tables (improvement.md).

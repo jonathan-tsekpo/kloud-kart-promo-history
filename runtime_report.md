@@ -41,17 +41,25 @@ The course adds: stop tuning only when under target *with margin for growth*, be
   # targets
   docker compose exec spark spark-submit /home/jovyan/work/jobs/run_all.py --copy history
   docker compose exec spark spark-submit /home/jovyan/work/jobs/run_all.py --copy history --month 2025-11
-  ```
-  # layout experiment, audit report, maintenance
+  # month rerun = full rebuild, row by row (mark, rerun, compare)
+  docker compose exec spark spark-submit /home/jovyan/work/jobs/month_rerun_check.py mark --month 2025-11
+  docker compose exec spark spark-submit /home/jovyan/work/jobs/run_all.py --copy history --month 2025-11
+  docker compose exec spark spark-submit /home/jovyan/work/jobs/month_rerun_check.py compare --month 2025-11
+  # adaptive execution off (alternate with runs without --conf)
+  docker compose exec spark spark-submit /home/jovyan/work/jobs/spark_promo_from_raw.py --copy history --conf spark.sql.adaptive.enabled=false
+  # layout experiments, audit report, maintenance
   docker compose exec spark spark-submit /home/jovyan/work/jobs/layout_experiment.py --copy history
+  docker compose exec spark spark-submit /home/jovyan/work/jobs/layout_compression_experiment.py --copy history
   docker compose exec spark spark-submit /home/jovyan/work/jobs/audit_corrections.py --copy history
   docker compose exec spark spark-submit /home/jovyan/work/jobs/maintain_tables.py --copy history
+  ```
 
 ## Results
 
 **Headline:**
 - **Full rebuild: met.** 12.3 min, median of 3 warm runs on 16 Dec; 16.5 min (1 run) on 17 Dec after the data fixes.
-- **One month: met for November** (1.8 min). **March,** which re-applies all 1,884 corrections, met it on 16 Dec (2.9 min) but not on 17 Dec (4.5 min, median of 3).
+- **One month: met.** November 1.8 min (16 Dec) and 2.2 min (17 Dec, 3 runs, after the reconciliation fix). March, which re-applies all 1,884 corrections, 2.9 min (16 Dec) and 2.4 min (17 Dec from 10:43, 3 runs). One exception: on the morning of 17 Dec March took 4.5 min (median of 3), when every run on the machine was slower.
+- **A month rerun gives the same rows as the full rebuild, row by row, and leaves every other month untouched** (checked by time travel for March and November; table below).
 - **At 2× the full rebuild misses on this machine** (45.7 min).
 - A single 2 GB machine produced the same promotion results in under a minute at 1× and at 2×.
 
@@ -69,6 +77,9 @@ p95 is shown as "n/a" where there are too few runs for it to mean anything.
 | One month (2025-11) rerun, day layout, H4 code, whole `run_all --month` command, **before H5** | cold 347.2 s; warm 334.9, 344.0, 353.0 s | 344.0 s (5.7 min, warm) | n/a | 353.0 s | **No.** Led to H5 |
 | **One month (2025-11) rerun, after H5 (month-only work)**, whole `run_all --month` command | cold 101.4 s; warm 108.0, 106.1, 106.8 s | **106.8 s (1.8 min, warm)** | n/a | 108.0 s | **Yes, with margin.** Same promotion numbers as the single-machine job (0 of 14 metrics differ) |
 | One month (**2026-03**, the month with all 1,884 corrections), after H5 | 174.6 s (16 Dec 23:38); 17 Dec: 276.2 (first of the morning, also created the audit bookmarks), 272.2, 266.4 s | 272.2 s (17 Dec, 3 runs) | n/a | 276.2 s | **No** on 17 Dec (4.5 min); yes on 16 Dec (2.9 min). Almost every step took about 2× on 17 Dec, including steps the change does not touch (order lines written 19.3 → 43–48 s; events 37.4 → 52–54 s). See Caveats |
+| One month (2026-03), 17 Dec 09:35, **stopped by the reconciliation** | 1: stopped after 118.5 s, at the last step | n/a | n/a | n/a | Every data step finished and matched the full rebuild row by row (table below); the reconciliation counted app orders by the uncorrected time and stopped the run. Fixed (see Caveats) |
+| **One month (2026-03), 17 Dec after the reconciliation fix**, quiet machine, no restart | 143.5, 143.4, 142.3 s | **143.4 s (2.4 min)** | n/a | 143.5 s | **Yes, with 37 s margin.** 1,884 corrections re-applied each run; reconciliation passed |
+| **One month (2025-11), 17 Dec after the reconciliation fix**, quiet machine, no restart | 130.1, 128.5, 134.0 s | **130.1 s (2.2 min)** | n/a | 134.0 s | **Yes, with 46 s margin.** Reconciliation passed |
 | One month (2026-07 / 08 / 09) rerun, during the mid-lab change | 173.4, 195.6, 141.3 s | 173.4 s | n/a | 195.6 s | **2 of 3 over 3 min.** These runs also did the schema change, reference load, full promotion table and reconcile. What the target times = open decision |
 | Promotion table from raw, Pandas (Adwoa's script), 2 GB laptop | see table below | | | | Fails above 2.5% of today's volume |
 | Promotion table from raw, DuckDB, 2 GB laptop, 1× | cold 56.7; warm 44.0, 38.7 s | 41.4 s (warm) | n/a | 56.7 s | Same 74 rows as Spark (within 0.01). Process peak 1,555–1,557 MiB |
@@ -77,6 +88,19 @@ p95 is shown as "n/a" where there are too few runs for it to mean anything.
 | Promotion table from raw, DuckDB, 2 GB laptop, 2× | 38.1, 49.7, 55.0 s | 49.7 s | n/a | 55.0 s | Same 74 rows as Spark at 2× (within 0.01). Process peak 1,648–1,708 MiB |
 | Promotion table from raw, Spark with listing setting, 2× | 452.3, 510.4, 510.0 s | 510.0 s | n/a | 510.4 s | |
 | Same, at 3× | **not measurable**: generator maximum is 2.0 | | | | Inference from 1× → 2×, see Caveats |
+
+**Month rerun = full rebuild, row by row** (My record, `work/jobs/month_rerun_check.py`, `work/measure/month_rerun_check_*.txt`). "Before" is the version written by the full rebuild of 17 Dec 08:10 (no run of that month in between); "after" is the version the month rerun wrote. The month's rows are compared row by row in both directions (duplicates included); every other month by row count and a checksum over every column.
+
+| Month | Table | Month's rows before / after | Only before / only after | Other months before / after | Checksum equal |
+|---|---|---|---|---|---|
+| 2026-03 | events | 4,951,418 / 4,951,418 | 0 / 0 | 102,541,892 / 102,541,892 | yes |
+| 2026-03 | order_lines (incl. 1,884 corrections) | 233,853 / 233,853 | 0 / 0 | 4,855,626 / 4,855,626 | yes |
+| 2026-03 | promo_performance (all 74) | 74 / 74 | 0 / 0 | – | – |
+| 2025-11 | events | 4,670,547 / 4,670,547 | 0 / 0 | 102,822,763 / 102,822,763 | yes |
+| 2025-11 | order_lines (exported twice) | 220,811 / 220,811 | 0 / 0 | 4,868,668 / 4,868,668 | yes |
+| 2025-11 | promo_performance (all 74) | 74 / 74 | 0 / 0 | – | – |
+
+Each table got a new version (the month was really rewritten), with identical content.
 
 **Adwoa's script on the 2 GB laptop** (My record, `work/baseline/runs.csv`):
 
@@ -114,6 +138,22 @@ Job: `spark_promo_from_raw.py`, history copy, 4 CPU / 6 GB. One change per row, 
 | H5: corrections check + merge (none in November) | 82.0 s | 20.8 s | merge skipped; check no longer re-reads order lines per count |
 | H5: promotion table | 101.5 s | 17.3 s | 5 of 74 promotions recomputed |
 | H5: reconcile (orders + events + corrections) | 48.1 s | 12.6 s | |
+| **H6 Adaptive execution** on (Spark's default) vs off (`--conf spark.sql.adaptive.enabled=false`), whole promotion job, runs alternated on / off / on / off, 17 Dec, quiet machine | on: 295.4, 270.5 s (median 283.0) | off: 283.7, 285.2 s (median 284.5) | **No measurable effect.** Kept on (the default); no setting added |
+| H6: stages / tasks, whole job (`work/measure/stages_local-1797501224119.txt` on, `…500928775.txt` off) | on: 66 stages, 3,450 tasks | off: 50 stages, 6,244 tasks | Off runs every shuffle in 200 tasks, most near-empty (p50 0.00–0.03 s) |
+| H6: the heavy shuffles (1,093 MB and 165.7 MB read) | on: merged into 19 and 5 tasks, task p50 5.4 s and 44.3 s | off: 200 tasks each, task p50 0.43 s and 0.92 s | Why the totals tie (Inference from these rows): adaptive execution saves the overhead of thousands of tiny tasks, but merges the 165.7 MB shuffle into 5 heavy tasks on 4 cores, so one core does two in a row. Spill 0 either way |
+| **Compression** (`layout_compression_experiment.py`, last 90 days of events, 16,034,761 rows, one file per day, 90 files). Size | zstd (what the real tables use, checked in their files): **204.0 MB** | snappy 314.8 MB; gzip 231.6 MB; uncompressed 507.6 MB | zstd 35% smaller than snappy, 60% smaller than uncompressed |
+| Compression: writing the copy (1 write each, zstd first) | zstd 61.5 s | snappy 37.8 s; gzip 41.1 s; uncompressed 34.3 s | zstd slowest, but it was written first (see Caveats) |
+| Compression: Adwoa's 90 days by day + category, median of 3 warm (cold) | zstd 1.71 s (3.60) | snappy 2.10 (1.93); gzip 2.17 (2.46); uncompressed 1.66 (1.92) | **No measurable difference**; same answer on every copy |
+| Compression: every column, every row (count + checksum) | zstd 4.82 s (7.21) | snappy 4.67 (6.04); gzip 5.21 (6.27); uncompressed 4.80 (5.61) | No measurable difference |
+| **Small files** (same 90 days, zstd, rows spread over 40 tasks). Files / size / average | 1 file per day: 90 / 204.0 MB / 2.27 MB | 3,600 / 322.1 MB / 0.09 MB | 40× the files, 58% more bytes to scan |
+| Small files: Adwoa's 90 days, median of 3 warm (cold) | 1.71 s (3.60) | **8.28 s (12.08)** | **4.8× slower** |
+| Small files: every column, every row | 4.82 s (7.21) | 8.99 s (9.55) | 1.9× slower |
+| Small files: one day (1 file vs 40 files) | 0.12 s | 0.13 s | no measurable difference at this size |
+| **Compaction** of the small-files copy (`rewrite_data_files`, 32.3 s). Files in the table | 3,600 (322.1 MB) | 90 (250.8 MB) | back to one file per day |
+| Compaction: Adwoa's 90 days / every column, against the one-file-per-day copy | 1 file per day: 1.58 s / 5.74 s | compacted: 1.69 s / 5.24 s | same speed as never having had small files |
+| Compaction: disk (all files under the table, incl. one checksum file per data file) | 7,200 files, 324.7 MB | 7,380 files, 577.4 MB | **Disk use rises**: old files are kept for time travel until their versions expire |
+| **Snapshot expiry** (keep the last 1) | 7,380 files, 577.4 MB, 3 versions | 180 files, 252.8 MB, 1 version | 3,600 data files deleted, 324.6 MB freed; time travel to before compaction gone |
+| **Orphan clean-up** on one simulated orphan (a copy of a data file, dated 48 h back, standing in for a killed write's leftover) | 181 files, 255.3 MB | 180 files, 252.8 MB | the orphan, and only it, removed |
 | **Maintenance** (`maintain_tables.py`, normal settings: keep 10 versions or 7 days), real tables, 17 Dec | events 730 files / 1,413.4 MB / 33 versions; order lines 729 files / 96.1 MB / 56 versions / 2 tags | unchanged: 0 files compacted, 0 versions expired, 0 orphans | Nothing to do yet: every version is under 7 days old, and daily files cannot be merged across days. Order-line files average 0.13 MB |
 | Maintenance, aggressive (`--expire-days 0 --retain-last 1`), **2× test tables only** | order lines 6 versions, 2 tags; events 3 versions | order lines 2 versions (newest + bookmarked), 762 files deleted; events 1 version, 761 files deleted; tags 2 → 2 | Clean-up works and the audit bookmarks survive it (improvement.md) |
 | **Layout** (events, 107,493,310 rows): daily files vs monthly files ordered by time (8 MB row groups). Files / average size | 730 / 1.85 MB (day) | 46 / 31.77 MB (month-sorted) | 16× fewer, 17× bigger files |
@@ -123,7 +163,9 @@ Job: `spark_promo_from_raw.py`, history copy, 4 CPU / 6 GB. One change per row, 
 
 Layout rows: `work/jobs/layout_experiment.py`, output `work/measure/layout_experiment_20261216T223820Z.txt`; the monthly copy lives in a separate namespace (`lake.kk_lab`), so the real tables are untouched. Decision and rule in ADR-002.
 
-**Kept:** the listing setting and H4. **Dropped:** forcing shuffle partitions (Spark's adaptive execution decides). **Not tuned by settings:** the remaining heavy, uneven shuffle stage (task p50 0.40 s vs max 39.86 s). It comes from file layout: about 30 large old monthly files next to about 9,200 tiny daily ones. It belongs to the layout experiments and the skew decision.
+Layout experiment 2 rows: `work/jobs/layout_compression_experiment.py`, output `work/measure/layout_compression_20261217T100453Z.txt`, copies in `lake.kk_lab`. "Bytes scanned" = the size of the files a query opens (from the table's file list), as in experiment 1; for queries that read only some columns the bytes actually read are lower.
+
+**Kept:** the listing setting, H4, H5, and adaptive execution at its default (on). **Dropped:** forcing shuffle partitions (Spark's adaptive execution decides). **Not tuned by settings:** the remaining heavy, uneven shuffle stage (task p50 0.40 s vs max 39.86 s). It comes from file layout: about 30 large old monthly files next to about 9,200 tiny daily ones. It belongs to the layout experiments and the skew decision.
 
 ## Caveats
 
@@ -141,7 +183,11 @@ Layout rows: `work/jobs/layout_experiment.py`, output `work/measure/layout_exper
 - **Wall times of Spark stages overlap.** A stage can look slow on the history server while it is only waiting on another stage.
 - **Promotion results changed on 17 Dec.** The app-clock and bulk-buyer fixes (data_findings F-02, F-01) changed the promotion numbers. Timing rows before that rebuild measured the earlier version of the job.
 - **The same month rerun differed by day.** March took 174.6 s on 16 Dec at 23:38, and 266–276 s in three runs on 17 Dec. Steps the code change does not touch also took about 2× as long, so this is the machine or the tables' growing history, not the code (Inference; see the November check below). Both days are reported; neither is dropped. Checks that ruled causes out (My record): a full Windows/WSL and Docker restart with the charger in and best-performance power (November still 234.2 and 228.7 s), and merging the tables' metadata files (manifests 4 → 1 and 5 → 1; November still 265.3 and 228.3 s). The cause was not found.
+- **A month-run bug found by the row-by-row check (17 Dec).** After the app-clock fix (F-02), the loader filed app orders by the corrected time but the reconciliation still counted them by the recorded time, so app orders in the first hour of a month were expected in the previous month. The March rerun stopped at its last step (expected 233,863, curated 233,853). The data was right (identical to the full rebuild, row by row); the check was wrong. Fix: one shared definition of the corrected time, used by both (`app_clock_fixed` in `kk_common.py`). The November runs after the fix passed. Month-run timings before 17 Dec 08:10 predate the clock fix and were not affected.
+- **The 17 Dec slowdown went away by itself.** November took 228–265 s on the morning of 17 Dec and 128.5–134.0 s from 10:25, with no change to the steps that had slowed. Cause still unknown.
+- **Compression write times are single writes,** and the zstd copy was written first, so it may include start-up cost. They are not enough to choose a codec on write speed.
+- **Spark's "input" figure does not count reads of these tables.** It showed 0.7 MB for a scan of a 204 MB copy, so it is not used. Bytes scanned come from the table's own file list.
 - **Code changed between some rows.** The promotion-job comparison (single machine vs Spark, 1× and 2×) was measured before tuning H5 added a filter to only the days promotions use. Those rows describe the job as it was then. The H5 rows were measured afterwards.
 - **Spark's peak memory was not recorded by a tool.** One `docker stats` glance during the first full rebuild showed about 5.6 of 6 GB and CPU about 386%. That is an observation, not a measurement. The single-machine peaks come from the process itself.
-- **Maintenance had nothing to do on the real tables.** No version was older than 7 days, and daily files cannot be merged across days. The clean-up was shown working on the 2× test tables only (improvement.md).
+- **Maintenance had nothing to do on the real tables.** No version was older than 7 days, and daily files cannot be merged across days. Its effect is shown on test copies instead: version expiry on the 2× tables (improvement.md), and compaction, expiry and orphan clean-up on the 90-day small-files copy (Before / after). The orphan there was simulated, not left by a real killed write.
 - **The 2× test copy** was produced by the same generator at its maximum scale, with the same cohort, and written to separate tables (`lake.kk_x2`) so the real tables were never touched.

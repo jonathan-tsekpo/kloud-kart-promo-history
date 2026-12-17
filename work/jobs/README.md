@@ -5,7 +5,7 @@ output. Every cleaning rule comes from `data_findings.md` (F-xx numbers in the c
 
 ## Run
 
-From the 05A folder, with the containers up (`docker compose up -d`).
+From the repository root, with the containers up (`docker compose up -d`).
 Try everything on `dev` first, then run on `history` for the real numbers.
 
 ```powershell
@@ -110,3 +110,12 @@ The pipeline refuses to continue (exit code 2, nothing written) when:
 | `reconcile.py` | `reconciliation` + markdown table for `data_findings.md` |
 | `maintain_tables.py` | Compaction, snapshot expiry, orphan clean-up, with before/after counts |
 | `run_all.py` | Runs the load steps in order in one session |
+| `month_rerun_check.py` | Evidence: a month rerun gives the same rows as the full rebuild, row by row (time travel), and leaves other months untouched |
+| `layout_compression_experiment.py` | Evidence: compression codecs and small files on a 90-day copy in `lake.kk_lab`, then compaction, snapshot expiry and orphan clean-up with their effect |
+| `check_tables.py` | Evidence (read-only): files per partition layout, mid-lab columns filled, corrections before/after from the table's history |
+| `audit_corrections.py` | Improvement: before/after report of a correction run from its bookmarks (tags), read-only |
+| `compare_promo.py` | Evidence: the promotion table against the single-machine result, metric by metric |
+| `spark_promo_from_raw.py` | Measurement: the promotion job straight from the raw exports, for the engine comparison and tuning runs (`--conf`) |
+| `stage_report.py` | Measurement: stage-by-stage evidence from the Spark history server |
+| `layout_experiment.py` | Evidence: day files against month files sorted by time, on Adwoa's queries |
+| `ops.py` | On-call helper for `runbooks/recovery.md` (run status, history, rollback, orphans) |
