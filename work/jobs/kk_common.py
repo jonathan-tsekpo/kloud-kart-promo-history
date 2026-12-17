@@ -38,6 +38,7 @@ T_RECON = f"{NS}.reconciliation"
 WINDOW_START = "2024-10-01"                     # history window (brief), inclusive
 WINDOW_END_EXCL = "2026-10-01"                  # exclusive
 OUTAGE_DAYS = ["2025-07-12", "2025-07-13"]      # F-06: excluded from comparison days
+AUDIT_TAG_DAYS = 730                             # improvement: correction tags kept 2 years
 LATE_DAYS = 7                                   # F-07: events arrive at most 7 days late
 UNMATCHED_STOP_PCT = 1.0                        # F-12: stop if > 1% of corrections unusable
 MONTH_END_DAYS = 5                              # F-05: last 5 days of a month carry pending orders
@@ -152,6 +153,12 @@ def parse_args(argv=None, description=""):
                         "e.g. --conf spark.sql.shuffle.partitions=32")
     p.add_argument("--no-prune", action="store_true",
                    help="tuning experiments: keep every event column through the shuffle (the 'before' version)")
+    p.add_argument("--expire-days", type=float, default=7.0,
+                   help="maintain: expire snapshots older than this many days (default 7)")
+    p.add_argument("--retain-last", type=int, default=10,
+                   help="maintain: always keep at least this many snapshots (default 10)")
+    p.add_argument("--tag", default=None,
+                   help="audit_corrections: the 'before' tag to report on (default: the newest)")
     p.add_argument("--max-unusable-pct", type=float, default=UNMATCHED_STOP_PCT,
                    help="corrections: stop if more than this %% cannot be applied (default 1). "
                         "Only raise it for the dev sample, whose 5 odd rows are 14%% of 35.")

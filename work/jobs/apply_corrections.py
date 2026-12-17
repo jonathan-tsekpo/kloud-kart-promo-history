@@ -118,6 +118,17 @@ def main(spark, args, log):
           ON t.order_id = c.order_id AND t.line_no = c.line_no
         WHERE {needs}""").first()
 
+    # Improvement (2026-12-17): pin the table as it was just before and just after this
+    # correction run with Iceberg tags, so an auditor's before/after view survives snapshot
+    # expiry. Only when the merge will actually change lines.
+    tags = {}
+    if before["lines"]:
+        stamp = log.started.strftime("%Y%m%dT%H%M%SZ")
+        tags = {"before": f"corr_{args.month or 'all'}_{stamp}_before".replace("-", ""),
+                "after": f"corr_{args.month or 'all'}_{stamp}_after".replace("-", "")}
+        spark.sql(f"ALTER TABLE {K.T_ORDER_LINES} CREATE TAG `{tags['before']}` "
+                  f"RETAIN {K.AUDIT_TAG_DAYS} DAYS")
+
     spark.sql(f"""
         MERGE INTO {K.T_ORDER_LINES} t
         USING kk_corrections c
@@ -127,10 +138,13 @@ def main(spark, args, log):
             t.net_ghs = CAST(t.line_value_ghs - c.correct_discount_ghs AS DECIMAL(14,2)),
             t.correction_reason = c.reason,
             t.correction_raised_on = c.raised""")
+    if tags:
+        spark.sql(f"ALTER TABLE {K.T_ORDER_LINES} CREATE TAG `{tags['after']}` "
+                  f"RETAIN {K.AUDIT_TAG_DAYS} DAYS")
     snap, op, summ = K.last_snapshot(spark, K.T_ORDER_LINES)
     log.step("merged", lines_changed=before["lines"], discount_changed_lines=before["discount_lines"],
              discount_added_ghs=str(before["change_ghs"]),
-             snapshot_id=snap, operation=op)
+             snapshot_id=snap, operation=op, audit_tags=tags)
 
 
 if __name__ == "__main__":
