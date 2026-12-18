@@ -1,8 +1,8 @@
 """
 Create the curated Iceberg tables if they do not exist yet. Safe to run again.
 
-Layout (decided 2026-12-16): events and order lines partitioned by MONTH of
-their own time stamp; small tables unpartitioned.
+Initial layout: events and order lines partitioned by MONTH of their own time stamp;
+small tables unpartitioned. evolve_tables.py then switches new writes to days (ADR-002).
 
     docker compose exec spark spark-submit /home/jovyan/work/jobs/create_tables.py --copy dev
 """

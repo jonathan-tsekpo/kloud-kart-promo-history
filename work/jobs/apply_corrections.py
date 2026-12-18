@@ -158,7 +158,7 @@ def main(spark, args, log):
           ON t.order_id = c.order_id AND t.line_no = c.line_no
         WHERE {needs}""").first()
 
-    # Improvement (2026-12-17): pin the table as it was just before and just after this
+    # Improvement (improvement.md): pin the table as it was just before and just after this
     # correction run with Iceberg tags, so an auditor's before/after view survives snapshot
     # expiry. Only when the merge will actually change lines.
     tags = {}

@@ -3,8 +3,7 @@ Table maintenance for the two big curated tables, with before/after evidence:
 
 1. Compaction    (rewrite_data_files)  - many small files -> fewer target-size files
    + manifest rewrite (rewrite_manifests) - every rerun adds small metadata files that
-     each later read and write must open; this merges them (added 2026-12-17, when
-     month reruns had slowed from 107 s to about 230 s with nothing else changed)
+     each later read and write must open; this merges them
 2. Snapshot expiry (expire_snapshots)  - keep the last RETAIN_LAST snapshots and
                                           anything newer than EXPIRE_DAYS
 3. Orphan clean-up (remove_orphan_files) - files no snapshot points to, e.g. left

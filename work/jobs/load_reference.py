@@ -3,7 +3,7 @@ Load the product catalogue and the promotion calendar into Iceberg.
 Small tables: a full run replaces them whole (one commit each). A one-month run
 (--month) reloads a table only if its source file changed since the last load
 (sha256 kept as table property kk.source-sha256), because a month rerun should
-not redo work for the whole history (decided 2026-12-16, month target).
+not redo work for the whole history (tuning H5, month target).
 
     docker compose exec spark spark-submit /home/jovyan/work/jobs/load_reference.py --copy dev
 """

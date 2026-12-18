@@ -1,7 +1,6 @@
 """
 Does a one-month rerun give the same rows as the full rebuild, row by row, and leave
-every other month untouched? (rubric: "month rerun = full rebuild"; brief: "a command
-that reprocesses a single month on its own")
+every other month untouched?
 
 Uses the tables' own history (time travel), so nothing is copied:
   1. mark     records the current version (snapshot) of events, order_lines and

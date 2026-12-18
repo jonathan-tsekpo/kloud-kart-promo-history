@@ -1,7 +1,7 @@
 """
-File-layout experiment 2 (lab 05A): compression and small files, plus table
-maintenance with its effect shown (ADR-002, runtime_report "file-layout experiments",
-rubric: "compaction, snapshot expiry and orphan clean-up run with their effect shown").
+File-layout experiment 2: compression and small files, plus table maintenance
+(compaction, snapshot expiry, orphan clean-up) with its effect measured
+(ADR-002, runtime_report "file-layout experiments").
 
 Questions
 1. Compression: does the codec change how many bytes a query reads and how long it takes?

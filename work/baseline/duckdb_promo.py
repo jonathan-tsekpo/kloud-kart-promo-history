@@ -1,5 +1,5 @@
 """
-The single-machine alternative (decided 2026-12-16): the promotion-performance job
+The single-machine alternative (ADR-001): the promotion-performance job
 written for DuckDB, run on the same 2 CPU / 2 GB "laptop" as Adwoa's Pandas script.
 
 Same job as the Spark pipeline, from the raw exports:

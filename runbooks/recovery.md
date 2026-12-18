@@ -212,6 +212,6 @@ Then add a line below for anything this runbook got wrong.
 | 2026-12-16 | Section 1: `docker stats` finds the container itself | The old container name depended on the folder name and would fail in a fresh clone |
 | 2026-12-17 | Section 6a: audit report and correction bookmarks | Improvement: before/after evidence must survive snapshot expiry |
 | 2026-12-17 | Section 8: month runs recompute only affected promotions; reference reload only on change | Month rerun work cut to meet the 3-minute target |
-| 2026-12-17 | Section 9: where post-mortems and drill evidence go | So a reviewer finds them from the runbook |
+| 2026-12-17 | Section 9: where post-mortems and drill evidence go | So whoever handles the next incident finds them from the runbook |
 | 2026-12-17 | Sections 1 and 5: rebuild timings after tuning; what a month run touches; row-by-row check | The month check found the reconciliation counting app orders by the uncorrected time (fixed); section 5 described the month run as it was before tuning |
 | 2026-12-18 | Section 7: which table to clean (from the DEAD run's last step) and when (once `--hours` has passed since the kill); example commands use `<table>` | Practice drill on a fresh clone: the first check ran too soon, on the wrong table, and reported 0 files without proving anything (details in section 7) |

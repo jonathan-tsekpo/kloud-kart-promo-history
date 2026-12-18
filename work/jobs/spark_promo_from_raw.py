@@ -50,7 +50,7 @@ def main(spark, args, log):
     raw = K.read_events(spark, root)
     ev = raw.withColumn("event_date", F.to_date("event_ts")).filter(F.col("event_date").isin(days))
     if not args.no_prune:
-        # Tuning hypothesis 1 (2026-12-16): carry only the 5 columns the promotion table
+        # Tuning H1 (runtime_report.md): carry only the 5 columns the promotion table
         # needs through the duplicate-removal shuffle, instead of every event column.
         ev = ev.select("event_id", "event_type", "event_ts", "event_date", "product_id")
     ev = ev.dropDuplicates(["event_id"])

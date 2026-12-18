@@ -4,7 +4,7 @@ lake.kk.promo_performance: one row per promotion, what it did against normal day
 Window:   the promotion's own start..end, on its category (ALL = every category).
 Baseline: the same clock hours on the 4 nearest EARLIER ordinary days, looking at
           most 30 days back. Ordinary = no promotion that day and not 12-13 July
-          2025 (F-08). Decided 2026-12-16.
+          2025 (F-08).
 Sales:    delivered lines only (F-07), free gifts excluded. Corrections already
           applied (run apply_corrections.py first).
 Flag:     is_month_end = window in a month's last 5 days, so many of its orders
@@ -12,7 +12,7 @@ Flag:     is_month_end = window in a month's last 5 days, so many of its orders
 
 Full run: rebuilds the whole table (74 rows). One-month run (--month): recomputes
 only the promotions whose own window or comparison days overlap that month, and
-replaces just their rows (MERGE, one commit) (decided 2026-12-16, month target). Either way only the
+replaces just their rows (MERGE, one commit), to meet the month target. Either way only the
 days that some window uses are read from the fact tables.
 
     docker compose exec spark spark-submit /home/jovyan/work/jobs/build_promo_performance.py --copy dev
@@ -241,7 +241,7 @@ def main(spark, args, log):
         # Replace just those promotions' rows in one commit. (An overwrite-by-filter fails
         # here: the 74 rows share files, and Iceberg will not delete part of a file that way.)
         # Freeze the few recomputed rows first (as apply_corrections does): Spark 4 + Iceberg
-        # fail to plan a MERGE whose source is a large query plan ([INTERNAL_ERROR], 2026-12-16).
+        # fail to plan a MERGE whose source is a large query plan ([INTERNAL_ERROR]).
         spark.createDataFrame(out.collect(), out.schema).createOrReplaceTempView("kk_promo_new")
         spark.sql(f"""MERGE INTO {K.T_PROMO_PERF} t USING kk_promo_new s
                       ON t.promo_code = s.promo_code

@@ -1,7 +1,7 @@
 """
 Shared, explicit-schema readers for the Kloud Kart exports.
 
-Schemas are the ones 00_inventory.py found on the dev copy (2026-12-15).
+Schemas are the ones 00_inventory.py found on the dev copy.
 Nothing here writes anywhere. Import from scripts in the same folder:
 
     import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

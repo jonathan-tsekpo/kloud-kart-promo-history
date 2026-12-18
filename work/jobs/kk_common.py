@@ -41,7 +41,7 @@ WINDOW_START = "2024-10-01"  # history window (brief), inclusive
 WINDOW_END_EXCL = "2026-10-01"  # exclusive
 OUTAGE_DAYS = ["2025-07-12", "2025-07-13"]  # F-08: excluded from comparison days
 AUDIT_TAG_DAYS = 730  # improvement: correction tags kept 2 years
-# F-02 (found by reading the generator, confirmed by 05_generator_check G1): app orders
+# F-02 (measured by work/diagnosis/05_generator_check.py, G1): app orders
 # exported between these recorded times are stamped exactly 1 hour late (purchase-to-order
 # gap 60.7 min for 100% of app orders 2025-03 .. 2026-04; 0.7 min everywhere else).
 CLOCK_FIX_CHANNEL = "app"
@@ -63,7 +63,7 @@ FREE_GIFT_CODE = "FREEGIFT"
 # ------------------------------------------------------------------ schemas
 # One explicit schema per source and layout (from work/diagnosis/00_inventory).
 # EXPECTED_ARROW is what every raw file must look like, column for column;
-# anything else stops the run (drill 2: a changed column must fail loudly).
+# anything else stops the run: a changed column must fail loudly.
 CLICK_OLD = T.StructType(
     [
         T.StructField("event_id", T.StringType()),
@@ -437,8 +437,7 @@ def read_order_lines(spark, root):
 
 def app_clock_fixed(ts="order_ts"):
     """F-02: the order time with the app gateway's 1-hour lag taken off. One definition,
-    used by the loader AND the reconciliation, so a month means the same rows in both
-    (added 2026-12-17: the month check found reconcile still counting by the recorded time)."""
+    used by the loader AND the reconciliation, so a month means the same rows in both."""
     return F.when(
         (F.col("channel") == CLOCK_FIX_CHANNEL)
         & (F.col(ts) >= F.lit(CLOCK_FIX_FROM).cast("timestamp"))
@@ -615,7 +614,7 @@ def clean_events(raw, month=None, products=None):
     """Keep one copy per event_id (F-05), keep events inside the window (F-16) / month.
     products fills the category column (mid-lab change); search events have no product.
 
-    One shuffle, by event day (tuning, 2026-12-16): the copies of a duplicated event are
+    One shuffle, by event day (tuning H4): the copies of a duplicated event are
     identical (data_findings F-05), so they always share a day. Moving rows by day once
     lets the duplicate check run inside each day AND leaves each day's rows together for
     the by-day table write, instead of a second full shuffle by day before writing.

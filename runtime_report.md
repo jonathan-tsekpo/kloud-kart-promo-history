@@ -2,7 +2,7 @@
 
 ## Target
 
-From the brief (Brief fact, Evalu8 05A):
+From the brief (Brief fact):
 
 - A full rebuild of the curated history in **under 20 minutes** on the lab machine.
 - One month reprocessed in **under 3 minutes**, without touching the other months.

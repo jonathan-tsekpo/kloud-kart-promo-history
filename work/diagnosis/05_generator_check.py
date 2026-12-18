@@ -1,7 +1,7 @@
 """
-05 - checks for three things found by READING generate_history.py after data_findings.md
-was drafted (rule set at the start of the diagnosis: the generator is read only afterwards, as a check;
-anything found this way is labelled so). Read-only, on the curated tables; aggregates only.
+05 - cross-check against the generator: three patterns suggested by reading generate_history.py
+after the data diagnosis, measured here in the data (findings found this way are labelled so in
+data_findings.md). Read-only, on the curated tables; aggregates only.
 
   G1  App orders' clock: order time minus purchase-event time, by channel and month
       (the generator shifts app orders by +1 hour between 2025-03-01 and 2026-04-30).

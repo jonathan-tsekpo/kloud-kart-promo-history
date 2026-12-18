@@ -1,5 +1,5 @@
 """
-Improvement beyond the brief (2026-12-17): the auditor's before/after view of
+Improvement beyond the brief (improvement.md): the auditor's before/after view of
 Finance's corrections, from the tagged table versions apply_corrections.py pins.
 
 Every correction run that changes lines tags order_lines twice:

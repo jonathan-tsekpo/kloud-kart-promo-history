@@ -59,7 +59,7 @@ generator, as a check. All three are confirmed in the data and labelled where th
 
 ### F-02: App orders stamped one hour late for 14 months — Severity: Critical
 
-*Found by reading `generate_history.py` after this document was drafted, then confirmed in the data (my rule for this lab: the generator is read only afterwards, as a check).*
+*Found by reading the generator, confirmed in the data.*
 
 - **What it is:** Every app order from March 2025 to April 2026 is recorded exactly one hour after it happened. Web and WhatsApp orders, and app orders outside that period, are recorded correctly.
 - **How I detected it:** `05_generator_check.py` G1. Minutes from the purchase event to the recorded order time, by channel and month: app 2025-03 to 2026-04 median **60.7** (p90 60.9; 100% over 30 minutes); every other channel and month median **0.7**. My first clock check (`02` A2) used the median over all channels and missed it. Its maximum of 61 minutes was the clue, and F-13's "files run to 00:59" was the same thing.
