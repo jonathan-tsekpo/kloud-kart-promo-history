@@ -159,17 +159,23 @@ harmless to readers (no version points at them) but take disk space. Only clean 
 is running**; the helper refuses otherwise.
 
 ```powershell
-# dry run: lists what would be deleted (nothing changes)
-docker compose exec spark spark-submit /home/jovyan/work/jobs/ops.py orphans --table events --hours 0.5
+# dry run: lists what would be deleted (nothing changes); <table> = events, order_lines, ...
+docker compose exec spark spark-submit /home/jovyan/work/jobs/ops.py orphans --table <table> --hours 0.25
 # delete them
-docker compose exec spark spark-submit /home/jovyan/work/jobs/ops.py orphans --table events --hours 0.5 --yes
+docker compose exec spark spark-submit /home/jovyan/work/jobs/ops.py orphans --table <table> --hours 0.25 --yes
 ```
 
 How it decides: it lists every data file in the table's folder, removes every file that **any**
-snapshot still uses, and keeps only files older than `--hours` (at least 0.25). What is left was
-written by a write that never committed. Choose `--hours` so it covers the killed run (e.g. the run
-started 40 minutes ago → `--hours 0.5`). Run it for each table the killed step was writing
-(`events`, `order_lines`, …).
+snapshot still uses, and keeps only files older than `--hours` (at least 0.25), so a write that is
+still running is never touched. What is left was written by a write that never committed.
+
+- **Which table:** the one the killed step was writing. `ops.py runs` shows the DEAD run's last
+  step; the run's summary in `work/runs/` shows the last `START <job>` before it:
+  `load_order_lines` or `apply_corrections` → `order_lines`; `load_events` → `events`;
+  `build_promo_performance` → `promo_performance`.
+- **When:** only once `--hours` has passed **since the kill**. Leftover files are as young as the
+  kill, so a check run sooner skips them and reports 0 without proving anything. Killed at 09:25 →
+  `--hours 0.25` at 09:40 or later.
 
 Iceberg's own orphan procedure (used by the weekly `maintain_tables.py`, together with compaction
 and snapshot expiry) refuses anything younger than 24 hours, which is why the helper exists:
@@ -208,3 +214,4 @@ Then add a line below for anything this runbook got wrong.
 | 2026-12-17 | Section 8: month runs recompute only affected promotions; reference reload only on change | Month rerun work cut to meet the 3-minute target |
 | 2026-12-17 | Section 9: where post-mortems and drill evidence go | So a reviewer finds them from the runbook |
 | 2026-12-17 | Sections 1 and 5: rebuild timings after tuning; what a month run touches; row-by-row check | The month check found the reconciliation counting app orders by the uncorrected time (fixed); section 5 described the month run as it was before tuning |
+| 2026-12-18 | Section 7: which table to clean (from the DEAD run's last step) and when (once `--hours` has passed since the kill); example commands use `<table>` | Practice drill on a fresh clone: the first clean-up check ran 4 minutes after the kill, on `events`, while the killed step was writing `order_lines`. It reported 0 files and proved nothing. The old text also said to choose `--hours` to cover the run's start, which skips the newest leftovers |
