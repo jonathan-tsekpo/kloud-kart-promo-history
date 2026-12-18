@@ -12,6 +12,7 @@ and replaces only that month.
     docker compose exec spark spark-submit /home/jovyan/work/jobs/load_events.py --copy dev
     docker compose exec spark spark-submit /home/jovyan/work/jobs/load_events.py --copy dev --month 2026-02
 """
+
 import os
 import sys
 
@@ -29,13 +30,18 @@ def main(spark, args, log):
     # Rows are already grouped by day per task (clean_events); keep each task's rows in day
     # order so the table can be written without a second shuffle (write.distribution-mode
     # 'none', set by evolve_tables.py). Spark drops this sort if the order already holds.
-    clean = (K.clean_events(raw, args.month, spark.table(K.T_PRODUCTS))
-             .sortWithinPartitions("event_date"))
+    clean = K.clean_events(raw, args.month, spark.table(K.T_PRODUCTS)).sortWithinPartitions("event_date")
     K.overwrite_scope(clean, K.T_EVENTS, args.month, "event_ts")
     snap, op, summ = K.last_snapshot(spark, K.T_EVENTS)
-    log.step("written", snapshot_id=snap, operation=op,
-             added_records=summ.get("added-records"), deleted_records=summ.get("deleted-records"),
-             total_records=summ.get("total-records"), added_files=summ.get("added-data-files"))
+    log.step(
+        "written",
+        snapshot_id=snap,
+        operation=op,
+        added_records=summ.get("added-records"),
+        deleted_records=summ.get("deleted-records"),
+        total_records=summ.get("total-records"),
+        added_files=summ.get("added-data-files"),
+    )
 
 
 if __name__ == "__main__":

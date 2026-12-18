@@ -6,6 +6,7 @@ lake.kk.promo_performance, promotion by promotion, metric by metric. Read-only.
 
 A fast answer only counts if it is the same answer.
 """
+
 import os
 import sys
 
@@ -13,10 +14,23 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kk_common as K  # noqa: E402
 import pandas as pd  # noqa: E402
 
-METRICS = ["baseline_days_used", "promo_orders", "base_avg_orders", "promo_units", "promo_revenue_ghs",
-           "base_avg_revenue_ghs", "promo_discount_ghs", "promo_views", "base_avg_views",
-           "promo_add_to_cart", "promo_purchase_events", "lift_orders", "lift_revenue_ghs", "lift_views"]
-TOL = 0.01   # 1 pesewa / rounding of averages and lifts
+METRICS = [
+    "baseline_days_used",
+    "promo_orders",
+    "base_avg_orders",
+    "promo_units",
+    "promo_revenue_ghs",
+    "base_avg_revenue_ghs",
+    "promo_discount_ghs",
+    "promo_views",
+    "base_avg_views",
+    "promo_add_to_cart",
+    "promo_purchase_events",
+    "lift_orders",
+    "lift_revenue_ghs",
+    "lift_views",
+]
+TOL = 0.01  # 1 pesewa / rounding of averages and lifts
 
 
 def main(spark, args, log):
@@ -39,13 +53,18 @@ def main(spark, args, log):
         # within one pesewa INCLUDING exactly 0.01 (a half-pesewa average rounds differently per tool);
         # the 1e-9 absorbs floating-point noise in the subtraction itself
         mism = both[~same_null & ((diff > TOL + 1e-9) | (a.isna() != b.isna()))]
-        print(f"  {m:<24} max difference {diff.max(skipna=True):>12.4f}   promotions that differ: {len(mism)}")
+        print(
+            f"  {m:<24} max difference {diff.max(skipna=True):>12.4f}   promotions that differ: {len(mism)}"
+        )
         if len(mism):
             bad.append(m)
             for code in list(mism)[:5]:
                 print(f"      {code}: spark={a[code]}  duckdb={b[code]}")
     log.step("compared", promotions=len(both), metrics=len(METRICS), metrics_differing=bad)
-    print("\nRESULT:", "SAME (every figure within 0.01)" if not bad and not only else f"DIFFERENT in {bad or only}")
+    print(
+        "\nRESULT:",
+        "SAME (every figure within 0.01)" if not bad and not only else f"DIFFERENT in {bad or only}",
+    )
 
 
 if __name__ == "__main__":

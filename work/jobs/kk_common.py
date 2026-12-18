@@ -4,8 +4,8 @@ Shared code for the Kloud Kart batch pipeline (lab 05A).
 Every rule here comes from data_findings.md (F-xx numbers in comments).
 Jobs import this module; nothing here writes data on its own.
 """
+
 import argparse
-import calendar
 import datetime as dt
 import glob
 import json
@@ -15,11 +15,13 @@ import sys
 import time
 
 import pyarrow.parquet as pq
-from pyspark.sql import SparkSession, functions as F, types as T
+from pyspark.sql import SparkSession
+from pyspark.sql import functions as F
+from pyspark.sql import types as T
 
 # ------------------------------------------------------------------ constants
-DATA_ROOT = "/home/jovyan/data"                 # generator output (read-only evidence)
-RUNS_DIR = "/home/jovyan/work/runs"             # run summaries (did the run finish?)
+DATA_ROOT = "/home/jovyan/data"  # generator output (read-only evidence)
+RUNS_DIR = "/home/jovyan/work/runs"  # run summaries (did the run finish?)
 # Iceberg catalog "lake", namespace "kk". KK_NAMESPACE lets a scale test (e.g. the 2x copy)
 # write to its own tables (kk_x2) without touching the real ones. Default: kk.
 _NS_NAME = os.environ.get("KK_NAMESPACE") or "kk"
@@ -35,26 +37,26 @@ T_QUARANTINE = f"{NS}.corrections_quarantine"
 T_PROMO_PERF = f"{NS}.promo_performance"
 T_RECON = f"{NS}.reconciliation"
 
-WINDOW_START = "2024-10-01"                     # history window (brief), inclusive
-WINDOW_END_EXCL = "2026-10-01"                  # exclusive
-OUTAGE_DAYS = ["2025-07-12", "2025-07-13"]      # F-08: excluded from comparison days
-AUDIT_TAG_DAYS = 730                             # improvement: correction tags kept 2 years
+WINDOW_START = "2024-10-01"  # history window (brief), inclusive
+WINDOW_END_EXCL = "2026-10-01"  # exclusive
+OUTAGE_DAYS = ["2025-07-12", "2025-07-13"]  # F-08: excluded from comparison days
+AUDIT_TAG_DAYS = 730  # improvement: correction tags kept 2 years
 # F-02 (found by reading the generator, confirmed by 05_generator_check G1): app orders
 # exported between these recorded times are stamped exactly 1 hour late (purchase-to-order
 # gap 60.7 min for 100% of app orders 2025-03 .. 2026-04; 0.7 min everywhere else).
 CLOCK_FIX_CHANNEL = "app"
-CLOCK_FIX_FROM = "2025-03-01 01:00:00"           # recorded time, inclusive
-CLOCK_FIX_UNTIL = "2026-05-01 01:00:00"          # recorded time, exclusive
+CLOCK_FIX_FROM = "2025-03-01 01:00:00"  # recorded time, inclusive
+CLOCK_FIX_UNTIL = "2026-05-01 01:00:00"  # recorded time, exclusive
 # F-01: one bulk buyer (20-200 units a line; nobody else above 5 at the 99th percentile).
 # Lines with at least this many units stay in the tables but are left out of promotion lift.
 BULK_QTY = 20
-LATE_DAYS = 7                                   # F-09: events arrive at most 7 days late
-UNMATCHED_STOP_PCT = 1.0                        # F-14: stop if > 1% of corrections unusable
-MONTH_END_DAYS = 5                              # F-07: last 5 days of a month carry pending orders
-BASELINE_DAYS = 4                               # baseline = 4 nearest earlier ordinary days
-BASELINE_LOOKBACK = 30                          # look at most 30 days back for them
+LATE_DAYS = 7  # F-09: events arrive at most 7 days late
+UNMATCHED_STOP_PCT = 1.0  # F-14: stop if > 1% of corrections unusable
+MONTH_END_DAYS = 5  # F-07: last 5 days of a month carry pending orders
+BASELINE_DAYS = 4  # baseline = 4 nearest earlier ordinary days
+BASELINE_LOOKBACK = 30  # look at most 30 days back for them
 
-EVENT_TYPE_MAP = {"page_view": "view", "cart_add": "add_to_cart"}            # F-06
+EVENT_TYPE_MAP = {"page_view": "view", "cart_add": "add_to_cart"}  # F-06
 KNOWN_EVENT_TYPES = ["view", "add_to_cart", "purchase", "search", "wishlist"]
 FREE_GIFT_CODE = "FREEGIFT"
 
@@ -62,55 +64,90 @@ FREE_GIFT_CODE = "FREEGIFT"
 # One explicit schema per source and layout (from work/diagnosis/00_inventory).
 # EXPECTED_ARROW is what every raw file must look like, column for column;
 # anything else stops the run (drill 2: a changed column must fail loudly).
-CLICK_OLD = T.StructType([
-    T.StructField("event_id", T.StringType()), T.StructField("session_id", T.StringType()),
-    T.StructField("customer_id", T.LongType()), T.StructField("product_id", T.IntegerType()),
-    T.StructField("event_type", T.StringType()), T.StructField("event_ts", T.TimestampNTZType()),
-    T.StructField("price_ghs", T.DoubleType()), T.StructField("device", T.StringType()),
-    T.StructField("city", T.StringType()), T.StructField("referrer", T.StringType()),
-    T.StructField("order_id", T.StringType()),
-])
-CLICK_NEW = T.StructType([
-    T.StructField("event_id", T.StringType()), T.StructField("session_id", T.StringType()),
-    T.StructField("customer_id", T.LongType()), T.StructField("product_id", T.IntegerType()),
-    T.StructField("event_type", T.StringType()), T.StructField("event_ts", T.TimestampType()),
-    T.StructField("price_pesewas", T.LongType()), T.StructField("device", T.StringType()),
-    T.StructField("city", T.StringType()), T.StructField("referrer", T.StringType()),
-    T.StructField("order_id", T.StringType()), T.StructField("app_version", T.StringType()),
-])
+CLICK_OLD = T.StructType(
+    [
+        T.StructField("event_id", T.StringType()),
+        T.StructField("session_id", T.StringType()),
+        T.StructField("customer_id", T.LongType()),
+        T.StructField("product_id", T.IntegerType()),
+        T.StructField("event_type", T.StringType()),
+        T.StructField("event_ts", T.TimestampNTZType()),
+        T.StructField("price_ghs", T.DoubleType()),
+        T.StructField("device", T.StringType()),
+        T.StructField("city", T.StringType()),
+        T.StructField("referrer", T.StringType()),
+        T.StructField("order_id", T.StringType()),
+    ]
+)
+CLICK_NEW = T.StructType(
+    [
+        T.StructField("event_id", T.StringType()),
+        T.StructField("session_id", T.StringType()),
+        T.StructField("customer_id", T.LongType()),
+        T.StructField("product_id", T.IntegerType()),
+        T.StructField("event_type", T.StringType()),
+        T.StructField("event_ts", T.TimestampType()),
+        T.StructField("price_pesewas", T.LongType()),
+        T.StructField("device", T.StringType()),
+        T.StructField("city", T.StringType()),
+        T.StructField("referrer", T.StringType()),
+        T.StructField("order_id", T.StringType()),
+        T.StructField("app_version", T.StringType()),
+    ]
+)
 
 
 def orders_schema(customer_type):
-    return T.StructType([
-        T.StructField("order_id", T.StringType()), T.StructField("line_no", T.IntegerType()),
-        T.StructField("customer_id", customer_type), T.StructField("product_id", T.IntegerType()),
-        T.StructField("quantity", T.IntegerType()),
-        T.StructField("unit_price_ghs", T.DecimalType(12, 2)),
-        T.StructField("discount_ghs", T.DecimalType(12, 2)),
-        T.StructField("promo_code", T.StringType()), T.StructField("order_ts", T.TimestampNTZType()),
-        T.StructField("channel", T.StringType()), T.StructField("city", T.StringType()),
-        T.StructField("status", T.StringType()), T.StructField("exported_at", T.TimestampNTZType()),
-    ])
+    return T.StructType(
+        [
+            T.StructField("order_id", T.StringType()),
+            T.StructField("line_no", T.IntegerType()),
+            T.StructField("customer_id", customer_type),
+            T.StructField("product_id", T.IntegerType()),
+            T.StructField("quantity", T.IntegerType()),
+            T.StructField("unit_price_ghs", T.DecimalType(12, 2)),
+            T.StructField("discount_ghs", T.DecimalType(12, 2)),
+            T.StructField("promo_code", T.StringType()),
+            T.StructField("order_ts", T.TimestampNTZType()),
+            T.StructField("channel", T.StringType()),
+            T.StructField("city", T.StringType()),
+            T.StructField("status", T.StringType()),
+            T.StructField("exported_at", T.TimestampNTZType()),
+        ]
+    )
 
 
 ORDERS_OLD = orders_schema(T.LongType())
 ORDERS_NEW = orders_schema(T.StringType())
-PRODUCTS = T.StructType([
-    T.StructField("product_id", T.IntegerType()), T.StructField("product_name", T.StringType()),
-    T.StructField("category", T.StringType()), T.StructField("subcategory", T.StringType()),
-    T.StructField("brand", T.StringType()), T.StructField("list_price_ghs", T.DecimalType(12, 2)),
-    T.StructField("launched_on", T.DateType()),
-])
-PROMO_COLS = ["promo_code", "promo_name", "category", "hero_product_id", "discount_pct",
-              "starts_at_local", "ends_at_local"]
+PRODUCTS = T.StructType(
+    [
+        T.StructField("product_id", T.IntegerType()),
+        T.StructField("product_name", T.StringType()),
+        T.StructField("category", T.StringType()),
+        T.StructField("subcategory", T.StringType()),
+        T.StructField("brand", T.StringType()),
+        T.StructField("list_price_ghs", T.DecimalType(12, 2)),
+        T.StructField("launched_on", T.DateType()),
+    ]
+)
+PROMO_COLS = [
+    "promo_code",
+    "promo_name",
+    "category",
+    "hero_product_id",
+    "discount_pct",
+    "starts_at_local",
+    "ends_at_local",
+]
 CORR_COLS = ["order_id", "line_no", "correct_discount_ghs", "reason", "raised_on"]
 
 
 def _csv_schema(cols):
     # All strings on purpose: a value that does not parse becomes a counted
     # problem, not a silent null.
-    return T.StructType([T.StructField(c, T.StringType()) for c in cols]
-                        + [T.StructField("_corrupt", T.StringType())])
+    return T.StructType(
+        [T.StructField(c, T.StringType()) for c in cols] + [T.StructField("_corrupt", T.StringType())]
+    )
 
 
 PROMOS_CSV = _csv_schema(PROMO_COLS)
@@ -118,27 +155,60 @@ CORR_CSV = _csv_schema(CORR_COLS)
 
 # Arrow type strings exactly as the generator writes them (00_inventory).
 EXPECTED_ARROW = {
-    "click_old": [("event_id", "string"), ("session_id", "string"), ("customer_id", "int64"),
-                  ("product_id", "int32"), ("event_type", "string"), ("event_ts", "timestamp[us]"),
-                  ("price_ghs", "double"), ("device", "string"), ("city", "string"),
-                  ("referrer", "string"), ("order_id", "string")],
-    "click_new": [("event_id", "string"), ("session_id", "string"), ("customer_id", "int64"),
-                  ("product_id", "int32"), ("event_type", "string"),
-                  ("event_ts", "timestamp[us, tz=UTC]"), ("price_pesewas", "int64"),
-                  ("device", "string"), ("city", "string"), ("referrer", "string"),
-                  ("order_id", "string"), ("app_version", "string")],
+    "click_old": [
+        ("event_id", "string"),
+        ("session_id", "string"),
+        ("customer_id", "int64"),
+        ("product_id", "int32"),
+        ("event_type", "string"),
+        ("event_ts", "timestamp[us]"),
+        ("price_ghs", "double"),
+        ("device", "string"),
+        ("city", "string"),
+        ("referrer", "string"),
+        ("order_id", "string"),
+    ],
+    "click_new": [
+        ("event_id", "string"),
+        ("session_id", "string"),
+        ("customer_id", "int64"),
+        ("product_id", "int32"),
+        ("event_type", "string"),
+        ("event_ts", "timestamp[us, tz=UTC]"),
+        ("price_pesewas", "int64"),
+        ("device", "string"),
+        ("city", "string"),
+        ("referrer", "string"),
+        ("order_id", "string"),
+        ("app_version", "string"),
+    ],
 }
-_ORDER_COMMON = [("order_id", "string"), ("line_no", "int32"), None, ("product_id", "int32"),
-                 ("quantity", "int32"), ("unit_price_ghs", "decimal128(12, 2)"),
-                 ("discount_ghs", "decimal128(12, 2)"), ("promo_code", "string"),
-                 ("order_ts", "timestamp[us]"), ("channel", "string"), ("city", "string"),
-                 ("status", "string"), ("exported_at", "timestamp[us]")]
+_ORDER_COMMON = [
+    ("order_id", "string"),
+    ("line_no", "int32"),
+    None,
+    ("product_id", "int32"),
+    ("quantity", "int32"),
+    ("unit_price_ghs", "decimal128(12, 2)"),
+    ("discount_ghs", "decimal128(12, 2)"),
+    ("promo_code", "string"),
+    ("order_ts", "timestamp[us]"),
+    ("channel", "string"),
+    ("city", "string"),
+    ("status", "string"),
+    ("exported_at", "timestamp[us]"),
+]
 EXPECTED_ARROW["orders_old"] = [c if c else ("customer_id", "int64") for c in _ORDER_COMMON]
 EXPECTED_ARROW["orders_new"] = [c if c else ("customer_id", "string") for c in _ORDER_COMMON]
-EXPECTED_ARROW["products"] = [("product_id", "int32"), ("product_name", "string"),
-                              ("category", "string"), ("subcategory", "string"),
-                              ("brand", "string"), ("list_price_ghs", "decimal128(12, 2)"),
-                              ("launched_on", "date32[day]")]
+EXPECTED_ARROW["products"] = [
+    ("product_id", "int32"),
+    ("product_name", "string"),
+    ("category", "string"),
+    ("subcategory", "string"),
+    ("brand", "string"),
+    ("list_price_ghs", "decimal128(12, 2)"),
+    ("launched_on", "date32[day]"),
+]
 EXPECTED_CSV_HEADER = {"promotions": PROMO_COLS, "corrections": CORR_COLS}
 
 
@@ -149,28 +219,54 @@ class PipelineStop(Exception):
 # ------------------------------------------------------------------ arguments / session
 def parse_args(argv=None, description=""):
     p = argparse.ArgumentParser(description=description)
-    p.add_argument("--copy", default=os.environ.get("KK_COPY", "history"),
-                   help="generator copy to read: dev or history (default history)")
-    p.add_argument("--month", default=None,
-                   help="reprocess one month only, YYYY-MM (default: everything)")
-    p.add_argument("--deep", action="store_true",
-                   help="reconcile: also run key-by-key anti-joins (slower)")
-    p.add_argument("--orphan-hours", type=float, default=24.0,
-                   help="maintain: delete orphan files older than this many hours")
-    p.add_argument("--conf", action="append", default=[], metavar="KEY=VALUE",
-                   help="tuning experiments: a Spark SQL setting for this run only (repeatable), "
-                        "e.g. --conf spark.sql.shuffle.partitions=32")
-    p.add_argument("--no-prune", action="store_true",
-                   help="tuning experiments: keep every event column through the shuffle (the 'before' version)")
-    p.add_argument("--expire-days", type=float, default=7.0,
-                   help="maintain: expire snapshots older than this many days (default 7)")
-    p.add_argument("--retain-last", type=int, default=10,
-                   help="maintain: always keep at least this many snapshots (default 10)")
-    p.add_argument("--tag", default=None,
-                   help="audit_corrections: the 'before' tag to report on (default: the newest)")
-    p.add_argument("--max-unusable-pct", type=float, default=UNMATCHED_STOP_PCT,
-                   help="corrections: stop if more than this %% cannot be applied (default 1). "
-                        "Only raise it for the dev sample, whose 5 odd rows are 14%% of 35.")
+    p.add_argument(
+        "--copy",
+        default=os.environ.get("KK_COPY", "history"),
+        help="generator copy to read: dev or history (default history)",
+    )
+    p.add_argument("--month", default=None, help="reprocess one month only, YYYY-MM (default: everything)")
+    p.add_argument("--deep", action="store_true", help="reconcile: also run key-by-key anti-joins (slower)")
+    p.add_argument(
+        "--orphan-hours",
+        type=float,
+        default=24.0,
+        help="maintain: delete orphan files older than this many hours",
+    )
+    p.add_argument(
+        "--conf",
+        action="append",
+        default=[],
+        metavar="KEY=VALUE",
+        help="tuning experiments: a Spark SQL setting for this run only (repeatable), "
+        "e.g. --conf spark.sql.shuffle.partitions=32",
+    )
+    p.add_argument(
+        "--no-prune",
+        action="store_true",
+        help="tuning experiments: keep every event column through the shuffle (the 'before' version)",
+    )
+    p.add_argument(
+        "--expire-days",
+        type=float,
+        default=7.0,
+        help="maintain: expire snapshots older than this many days (default 7)",
+    )
+    p.add_argument(
+        "--retain-last",
+        type=int,
+        default=10,
+        help="maintain: always keep at least this many snapshots (default 10)",
+    )
+    p.add_argument(
+        "--tag", default=None, help="audit_corrections: the 'before' tag to report on (default: the newest)"
+    )
+    p.add_argument(
+        "--max-unusable-pct",
+        type=float,
+        default=UNMATCHED_STOP_PCT,
+        help="corrections: stop if more than this %% cannot be applied (default 1). "
+        "Only raise it for the dev sample, whose 5 odd rows are 14%% of 35.",
+    )
     args = p.parse_args(argv)
     if args.month:
         try:
@@ -181,12 +277,14 @@ def parse_args(argv=None, description=""):
 
 
 def get_spark(app_name):
-    spark = (SparkSession.builder.appName(app_name)
-             .config("spark.sql.session.timeZone", "UTC")   # Ghana is UTC all year
-             # Tuning H2 (runtime_report.md): list the ~9,200 small clickstream files in
-             # 16 tasks instead of one task per file. --conf can still override it.
-             .config("spark.sql.sources.parallelPartitionDiscovery.parallelism", "16")
-             .getOrCreate())
+    spark = (
+        SparkSession.builder.appName(app_name)
+        .config("spark.sql.session.timeZone", "UTC")  # Ghana is UTC all year
+        # Tuning H2 (runtime_report.md): list the ~9,200 small clickstream files in
+        # 16 tasks instead of one task per file. --conf can still override it.
+        .config("spark.sql.sources.parallelPartitionDiscovery.parallelism", "16")
+        .getOrCreate()
+    )
     spark.sparkContext.setLogLevel("WARN")
     return spark
 
@@ -194,6 +292,7 @@ def get_spark(app_name):
 def file_fingerprint(path):
     """sha256 of a small source file, to tell whether it changed since the last load."""
     import hashlib
+
     h = hashlib.sha256()
     with open(path, "rb") as fh:
         for chunk in iter(lambda: fh.read(1 << 20), b""):
@@ -250,7 +349,8 @@ def check_parquet_files(files, allowed):
         raise PipelineStop(
             f"{len(bad)} file(s) do not match any known layout. First: {f}\n"
             f"  found:    {cols}\n  expected: {expected}\n"
-            "Nothing was written. Check what changed in the export before re-running.")
+            "Nothing was written. Check what changed in the export before re-running."
+        )
     return out
 
 
@@ -258,8 +358,9 @@ def check_csv_header(path, kind):
     with open(path, encoding="utf-8") as fh:
         header = fh.readline().strip().split(",")
     if header != EXPECTED_CSV_HEADER[kind]:
-        raise PipelineStop(f"{path}: header {header} != expected {EXPECTED_CSV_HEADER[kind]}. "
-                           "Nothing was written.")
+        raise PipelineStop(
+            f"{path}: header {header} != expected {EXPECTED_CSV_HEADER[kind]}. Nothing was written."
+        )
 
 
 # ------------------------------------------------------------------ readers + normalisation
@@ -272,24 +373,37 @@ def read_products(spark, root):
 def read_promotions(spark, root):
     path = f"{root}/reference/promotions.csv"
     check_csv_header(path, "promotions")
-    raw = (spark.read.schema(PROMOS_CSV).option("header", True)
-           .option("columnNameOfCorruptRecord", "_corrupt").csv(path).cache())
+    raw = (
+        spark.read.schema(PROMOS_CSV)
+        .option("header", True)
+        .option("columnNameOfCorruptRecord", "_corrupt")
+        .csv(path)
+        .cache()
+    )
     df = raw.select(
-        "promo_code", "promo_name", "category",
+        "promo_code",
+        "promo_name",
+        "category",
         F.expr("try_cast(hero_product_id as int)").alias("hero_product_id"),
         F.expr("try_cast(discount_pct as int)").alias("discount_pct"),
         # "local" time = Ghana = UTC (data_findings, Looked wrong)
         F.expr("try_cast(starts_at_local as timestamp)").alias("starts_at"),
         F.expr("try_cast(ends_at_local as timestamp)").alias("ends_at"),
-        "_corrupt")
-    bad = df.filter(F.col("_corrupt").isNotNull() | F.col("starts_at").isNull()
-                    | F.col("ends_at").isNull() | (F.col("ends_at") <= F.col("starts_at"))
-                    | F.col("discount_pct").isNull()).count()
+        "_corrupt",
+    )
+    bad = df.filter(
+        F.col("_corrupt").isNotNull()
+        | F.col("starts_at").isNull()
+        | F.col("ends_at").isNull()
+        | (F.col("ends_at") <= F.col("starts_at"))
+        | F.col("discount_pct").isNull()
+    ).count()
     if bad:
         raise PipelineStop(f"{bad} promotion row(s) do not parse or end before they start.")
     return df.drop("_corrupt").withColumn(
-        "is_month_end",   # F-07: window in a month's last 5 days -> contains pending orders
-        F.datediff(F.last_day(F.to_date("starts_at")), F.to_date("starts_at")) < MONTH_END_DAYS)
+        "is_month_end",  # F-07: window in a month's last 5 days -> contains pending orders
+        F.datediff(F.last_day(F.to_date("starts_at")), F.to_date("starts_at")) < MONTH_END_DAYS,
+    )
 
 
 def read_order_lines(spark, root):
@@ -300,16 +414,21 @@ def read_order_lines(spark, root):
     lay = check_parquet_files(files, ["orders_old", "orders_new"])
     parts = []
     if lay["orders_old"]:
-        parts.append(spark.read.schema(ORDERS_OLD).parquet(*lay["orders_old"])
-                     .withColumn("source_file", F.col("_metadata.file_path"))
-                     .withColumn("source_layout", F.lit("old")))
+        parts.append(
+            spark.read.schema(ORDERS_OLD)
+            .parquet(*lay["orders_old"])
+            .withColumn("source_file", F.col("_metadata.file_path"))
+            .withColumn("source_layout", F.lit("old"))
+        )
     if lay["orders_new"]:
-        parts.append(spark.read.schema(ORDERS_NEW).parquet(*lay["orders_new"])
-                     .withColumn("source_file", F.col("_metadata.file_path"))
-                     .withColumn("source_layout", F.lit("new"))
-                     # F-10: "C1234567" -> 1234567
-                     .withColumn("customer_id",
-                                 F.expr("try_cast(regexp_replace(customer_id, '^C', '') as bigint)")))
+        parts.append(
+            spark.read.schema(ORDERS_NEW)
+            .parquet(*lay["orders_new"])
+            .withColumn("source_file", F.col("_metadata.file_path"))
+            .withColumn("source_layout", F.lit("new"))
+            # F-10: "C1234567" -> 1234567
+            .withColumn("customer_id", F.expr("try_cast(regexp_replace(customer_id, '^C', '') as bigint)"))
+        )
     df = parts[0]
     for p in parts[1:]:
         df = df.unionByName(p)
@@ -320,10 +439,12 @@ def app_clock_fixed(ts="order_ts"):
     """F-02: the order time with the app gateway's 1-hour lag taken off. One definition,
     used by the loader AND the reconciliation, so a month means the same rows in both
     (added 2026-12-17: the month check found reconcile still counting by the recorded time)."""
-    return F.when((F.col("channel") == CLOCK_FIX_CHANNEL)
-                  & (F.col(ts) >= F.lit(CLOCK_FIX_FROM).cast("timestamp"))
-                  & (F.col(ts) < F.lit(CLOCK_FIX_UNTIL).cast("timestamp")),
-                  F.col(ts) - F.expr("INTERVAL 1 HOUR")).otherwise(F.col(ts))
+    return F.when(
+        (F.col("channel") == CLOCK_FIX_CHANNEL)
+        & (F.col(ts) >= F.lit(CLOCK_FIX_FROM).cast("timestamp"))
+        & (F.col(ts) < F.lit(CLOCK_FIX_UNTIL).cast("timestamp")),
+        F.col(ts) - F.expr("INTERVAL 1 HOUR"),
+    ).otherwise(F.col(ts))
 
 
 def clean_order_lines(raw, products=None):
@@ -331,32 +452,55 @@ def clean_order_lines(raw, products=None):
     products (product_id, category) fills the category column (mid-lab change); without it
     category is null. Correction columns start empty; apply_corrections.py fills them."""
     from pyspark.sql import Window
+
     w = Window.partitionBy("order_id", "line_no").orderBy(F.desc("exported_at"), F.desc("source_file"))
-    return (raw
-            .withColumn("_rk", F.row_number().over(w))
-            .filter(F.col("_rk") == 1).drop("_rk")
-            .withColumn("order_ts", F.col("order_ts").cast("timestamp"))
-            .withColumn("order_ts_exported", F.col("order_ts"))                  # as exported
-            .withColumn("order_ts", app_clock_fixed())                           # F-02 clock fix
-            .withColumn("exported_at", F.col("exported_at").cast("timestamp"))
-            .filter(ts_range("order_ts", WINDOW_START, WINDOW_END_EXCL))
-            .withColumn("order_date", F.to_date("order_ts"))
-            .withColumn("export_date",
-                        F.to_date(F.regexp_extract("source_file", r"export_date=([0-9-]+)", 1)))
-            .withColumn("line_value_ghs",
-                        (F.col("quantity") * F.col("unit_price_ghs")).cast(T.DecimalType(14, 2)))
-            .withColumn("net_ghs",
-                        (F.col("line_value_ghs") - F.col("discount_ghs")).cast(T.DecimalType(14, 2)))
-            .withColumn("is_free_gift", F.coalesce(F.col("promo_code") == FREE_GIFT_CODE, F.lit(False)))
-            .withColumn("is_sale", F.col("status") == "delivered")          # F-07
-            .transform(lambda df: _with_category(df, products))
-            .withColumn("correction_reason", F.lit(None).cast("string"))
-            .withColumn("correction_raised_on", F.lit(None).cast("date"))
-            .select("order_id", "line_no", "customer_id", "product_id", "quantity",
-                    "unit_price_ghs", "discount_ghs", "line_value_ghs", "net_ghs",
-                    "promo_code", "is_free_gift", "order_ts", "order_date", "channel", "city",
-                    "status", "is_sale", "exported_at", "export_date", "source_layout",
-                    "category", "correction_reason", "correction_raised_on", "order_ts_exported"))
+    return (
+        raw.withColumn("_rk", F.row_number().over(w))
+        .filter(F.col("_rk") == 1)
+        .drop("_rk")
+        .withColumn("order_ts", F.col("order_ts").cast("timestamp"))
+        .withColumn("order_ts_exported", F.col("order_ts"))  # as exported
+        .withColumn("order_ts", app_clock_fixed())  # F-02 clock fix
+        .withColumn("exported_at", F.col("exported_at").cast("timestamp"))
+        .filter(ts_range("order_ts", WINDOW_START, WINDOW_END_EXCL))
+        .withColumn("order_date", F.to_date("order_ts"))
+        .withColumn("export_date", F.to_date(F.regexp_extract("source_file", r"export_date=([0-9-]+)", 1)))
+        .withColumn(
+            "line_value_ghs", (F.col("quantity") * F.col("unit_price_ghs")).cast(T.DecimalType(14, 2))
+        )
+        .withColumn("net_ghs", (F.col("line_value_ghs") - F.col("discount_ghs")).cast(T.DecimalType(14, 2)))
+        .withColumn("is_free_gift", F.coalesce(F.col("promo_code") == FREE_GIFT_CODE, F.lit(False)))
+        .withColumn("is_sale", F.col("status") == "delivered")  # F-07
+        .transform(lambda df: _with_category(df, products))
+        .withColumn("correction_reason", F.lit(None).cast("string"))
+        .withColumn("correction_raised_on", F.lit(None).cast("date"))
+        .select(
+            "order_id",
+            "line_no",
+            "customer_id",
+            "product_id",
+            "quantity",
+            "unit_price_ghs",
+            "discount_ghs",
+            "line_value_ghs",
+            "net_ghs",
+            "promo_code",
+            "is_free_gift",
+            "order_ts",
+            "order_date",
+            "channel",
+            "city",
+            "status",
+            "is_sale",
+            "exported_at",
+            "export_date",
+            "source_layout",
+            "category",
+            "correction_reason",
+            "correction_raised_on",
+            "order_ts_exported",
+        )
+    )
 
 
 def _with_category(df, products):
@@ -375,15 +519,18 @@ def event_files(root, month=None):
         start, end = month_bounds(month)
         s = dt.date.fromisoformat(start)
         # old: the month's folder plus its neighbours (events are filtered by time later)
-        keep = {(s - dt.timedelta(days=1)).strftime("year=%Y/month=%m"),
-                s.strftime("year=%Y/month=%m"),
-                dt.date.fromisoformat(end).strftime("year=%Y/month=%m")}
+        keep = {
+            (s - dt.timedelta(days=1)).strftime("year=%Y/month=%m"),
+            s.strftime("year=%Y/month=%m"),
+            dt.date.fromisoformat(end).strftime("year=%Y/month=%m"),
+        }
         old = [f for f in old if any(k in f for k in keep)]
         # new: arrivals from the month start to month end + 7 days (F-09)
         last = (dt.date.fromisoformat(end) + dt.timedelta(days=LATE_DAYS - 1)).isoformat()
 
         def ingest(f):
             return f.split("ingest_date=")[1][:10]
+
         new = [f for f in new if start <= ingest(f) <= last]
     return old, new
 
@@ -394,28 +541,50 @@ def read_events(spark, root, month=None):
     lay = check_parquet_files(old + new, ["click_old", "click_new"])
     if sorted(lay["click_old"]) != old or sorted(lay["click_new"]) != new:
         raise PipelineStop("A clickstream file is in the wrong folder for its layout.")
-    cols = ["event_id", "session_id", "customer_id", "product_id", "event_type", "event_ts",
-            "price_ghs", "device", "city", "referrer", "order_id", "app_version",
-            "source_layout", "ingest_date", "source_file"]
+    cols = [
+        "event_id",
+        "session_id",
+        "customer_id",
+        "product_id",
+        "event_type",
+        "event_ts",
+        "price_ghs",
+        "device",
+        "city",
+        "referrer",
+        "order_id",
+        "app_version",
+        "source_layout",
+        "ingest_date",
+        "source_file",
+    ]
     parts = []
     if old:
-        parts.append(spark.read.schema(CLICK_OLD).parquet(*old)
-                     .withColumn("source_file", F.col("_metadata.file_path"))
-                     .withColumn("event_ts", F.col("event_ts").cast("timestamp"))   # UTC wall clock
-                     .withColumn("price_ghs", F.round(F.col("price_ghs"), 2).cast(T.DecimalType(12, 2)))
-                     .withColumn("app_version", F.lit(None).cast("string"))
-                     .withColumn("source_layout", F.lit("old"))
-                     .withColumn("ingest_date", F.lit(None).cast("date"))
-                     .select(*cols))
+        parts.append(
+            spark.read.schema(CLICK_OLD)
+            .parquet(*old)
+            .withColumn("source_file", F.col("_metadata.file_path"))
+            .withColumn("event_ts", F.col("event_ts").cast("timestamp"))  # UTC wall clock
+            .withColumn("price_ghs", F.round(F.col("price_ghs"), 2).cast(T.DecimalType(12, 2)))
+            .withColumn("app_version", F.lit(None).cast("string"))
+            .withColumn("source_layout", F.lit("old"))
+            .withColumn("ingest_date", F.lit(None).cast("date"))
+            .select(*cols)
+        )
     if new:
-        parts.append(spark.read.schema(CLICK_NEW).parquet(*new)
-                     .withColumn("source_file", F.col("_metadata.file_path"))
-                     # F-12: pesewas -> cedis
-                     .withColumn("price_ghs", (F.col("price_pesewas") / 100).cast(T.DecimalType(12, 2)))
-                     .withColumn("source_layout", F.lit("new"))
-                     .withColumn("ingest_date", F.to_date(F.regexp_extract(
-                         "source_file", r"ingest_date=(\d{4}-\d{2}-\d{2})", 1)))
-                     .select(*cols))
+        parts.append(
+            spark.read.schema(CLICK_NEW)
+            .parquet(*new)
+            .withColumn("source_file", F.col("_metadata.file_path"))
+            # F-12: pesewas -> cedis
+            .withColumn("price_ghs", (F.col("price_pesewas") / 100).cast(T.DecimalType(12, 2)))
+            .withColumn("source_layout", F.lit("new"))
+            .withColumn(
+                "ingest_date",
+                F.to_date(F.regexp_extract("source_file", r"ingest_date=(\d{4}-\d{2}-\d{2})", 1)),
+            )
+            .select(*cols)
+        )
     if not parts:
         raise PipelineStop("No clickstream files in scope.")
     df = parts[0]
@@ -425,17 +594,21 @@ def read_events(spark, root, month=None):
     mapping = F.create_map(*[F.lit(x) for kv in EVENT_TYPE_MAP.items() for x in kv])
     df = df.withColumn("event_type", F.coalesce(mapping[F.col("event_type")], F.col("event_type")))
     # F-11: customer 0 means "not logged in", same as an empty id
-    df = df.withColumn("customer_id",
-                       F.when(F.col("customer_id") == 0, F.lit(None)).otherwise(F.col("customer_id")))
+    df = df.withColumn(
+        "customer_id", F.when(F.col("customer_id") == 0, F.lit(None)).otherwise(F.col("customer_id"))
+    )
     return df
 
 
 def check_event_types(df):
-    unknown = (df.select("event_type").distinct()
-               .filter(~F.col("event_type").isin(KNOWN_EVENT_TYPES)).collect())
+    unknown = (
+        df.select("event_type").distinct().filter(~F.col("event_type").isin(KNOWN_EVENT_TYPES)).collect()
+    )
     if unknown:
-        raise PipelineStop(f"Unknown event types {[r[0] for r in unknown]}: "
-                           "a new name would silently drop out of the funnel. Nothing was written.")
+        raise PipelineStop(
+            f"Unknown event types {[r[0] for r in unknown]}: "
+            "a new name would silently drop out of the funnel. Nothing was written."
+        )
 
 
 def clean_events(raw, month=None, products=None):
@@ -449,25 +622,30 @@ def clean_events(raw, month=None, products=None):
     If one event_id ever appeared on two different days, both rows would survive;
     reconcile.py counts one row per event_id independently and stops the run if so."""
     from pyspark.sql import Window
-    w = (Window.partitionBy("event_date", "event_id")
-         .orderBy(F.col("ingest_date").asc_nulls_first(), F.col("source_file")))
-    df = (raw.withColumn("event_date", F.to_date("event_ts"))
-          .repartition("event_date")
-          .withColumn("_rk", F.row_number().over(w))
-          .filter(F.col("_rk") == 1).drop("_rk")
-          .filter(ts_range("event_ts", WINDOW_START, WINDOW_END_EXCL)))
+
+    w = Window.partitionBy("event_date", "event_id").orderBy(
+        F.col("ingest_date").asc_nulls_first(), F.col("source_file")
+    )
+    df = (
+        raw.withColumn("event_date", F.to_date("event_ts"))
+        .repartition("event_date")
+        .withColumn("_rk", F.row_number().over(w))
+        .filter(F.col("_rk") == 1)
+        .drop("_rk")
+        .filter(ts_range("event_ts", WINDOW_START, WINDOW_END_EXCL))
+    )
     if month:
         s, e = month_bounds(month)
         df = df.filter(ts_range("event_ts", s, e))
-    return (df.drop("source_file")
-            .transform(lambda d: _with_category(d, products)))
+    return df.drop("source_file").transform(lambda d: _with_category(d, products))
 
 
 # ------------------------------------------------------------------ Iceberg helpers
 def last_snapshot(spark, table):
     """(snapshot_id, operation, summary dict) of the table's newest snapshot."""
-    r = spark.sql(f"SELECT snapshot_id, operation, summary FROM {table}.snapshots "
-                  "ORDER BY committed_at DESC LIMIT 1").collect()
+    r = spark.sql(
+        f"SELECT snapshot_id, operation, summary FROM {table}.snapshots ORDER BY committed_at DESC LIMIT 1"
+    ).collect()
     return (r[0]["snapshot_id"], r[0]["operation"], dict(r[0]["summary"])) if r else (None, None, {})
 
 
@@ -489,9 +667,15 @@ class RunLog:
         os.makedirs(RUNS_DIR, exist_ok=True)
         self.started = dt.datetime.now(dt.timezone.utc)
         scope = args.month or "all"
-        self.path = (f"{RUNS_DIR}/{self.started:%Y%m%dT%H%M%SZ}_{job}_{args.copy}_{scope}.json")
-        self.doc = {"job": job, "copy": args.copy, "scope": scope,
-                    "started_utc": self.started.isoformat(), "status": "running", "steps": []}
+        self.path = f"{RUNS_DIR}/{self.started:%Y%m%dT%H%M%SZ}_{job}_{args.copy}_{scope}.json"
+        self.doc = {
+            "job": job,
+            "copy": args.copy,
+            "scope": scope,
+            "started_utc": self.started.isoformat(),
+            "status": "running",
+            "steps": [],
+        }
         self._t = time.time()
         self._write()
 
@@ -506,12 +690,15 @@ class RunLog:
         self.doc["status"] = status
         self.doc["finished_utc"] = dt.datetime.now(dt.timezone.utc).isoformat()
         self.doc["total_seconds"] = round(
-            (dt.datetime.now(dt.timezone.utc) - self.started).total_seconds(), 1)
+            (dt.datetime.now(dt.timezone.utc) - self.started).total_seconds(), 1
+        )
         if error:
             self.doc["error"] = error
         self._write()
-        print(f"[{self.doc['job']}] {status.upper()} in {self.doc['total_seconds']} s -> {self.path}",
-              flush=True)
+        print(
+            f"[{self.doc['job']}] {status.upper()} in {self.doc['total_seconds']} s -> {self.path}",
+            flush=True,
+        )
 
     def _write(self):
         with open(self.path, "w", encoding="utf-8") as fh:
@@ -522,7 +709,7 @@ def run_job(job_name, main, argv=None, description=""):
     """Standard wrapper: parse args, start Spark, log, exit non-zero on failure."""
     args = parse_args(argv, description)
     spark = get_spark(f"kk_{job_name}_{args.copy}_{args.month or 'all'}")
-    for kv in args.conf:                       # tuning experiments: one run, one setting change
+    for kv in args.conf:  # tuning experiments: one run, one setting change
         key, _, value = kv.partition("=")
         spark.conf.set(key.strip(), value.strip())
     log = RunLog(job_name, args)

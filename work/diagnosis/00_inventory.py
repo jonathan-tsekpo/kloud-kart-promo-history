@@ -11,6 +11,7 @@ Run (PowerShell, from the repository root):
     docker compose exec spark python /home/jovyan/work/diagnosis/00_inventory.py dev
     docker compose exec spark python /home/jovyan/work/diagnosis/00_inventory.py history
 """
+
 import os
 import sys
 from collections import defaultdict
@@ -44,7 +45,7 @@ for entry in sorted(os.listdir(root)):
     else:
         n_files, n_bytes = 1, os.path.getsize(path)
         exts[os.path.splitext(entry)[1] or "(none)"] += 1
-    say(f"{entry:<30} files={n_files:>7,}  MB={n_bytes/1e6:>9.1f}  types={dict(exts)}")
+    say(f"{entry:<30} files={n_files:>7,}  MB={n_bytes / 1e6:>9.1f}  types={dict(exts)}")
 
 # 2. Folder layout: show a few example paths per top folder (partition naming).
 say("\n== Example paths (first 3 and last 3 per top folder)")
@@ -52,10 +53,7 @@ for entry in sorted(os.listdir(root)):
     path = os.path.join(root, entry)
     if not os.path.isdir(path):
         continue
-    all_files = sorted(
-        os.path.relpath(os.path.join(d, f), root)
-        for d, _, fs in os.walk(path) for f in fs
-    )
+    all_files = sorted(os.path.relpath(os.path.join(d, f), root) for d, _, fs in os.walk(path) for f in fs)
     for p in all_files[:3] + ["..."] + all_files[-3:]:
         say(f"   {p}")
 
@@ -64,11 +62,17 @@ for entry in sorted(os.listdir(root)):
 say("\n== Distinct Parquet schemas per top folder")
 for entry in sorted(os.listdir(root)):
     path = os.path.join(root, entry)
-    files = sorted(
-        os.path.join(d, f)
-        for d, _, fs in os.walk(path) if os.path.isdir(path)
-        for f in fs if f.endswith(".parquet")
-    ) if os.path.isdir(path) else ([path] if path.endswith(".parquet") else [])
+    files = (
+        sorted(
+            os.path.join(d, f)
+            for d, _, fs in os.walk(path)
+            if os.path.isdir(path)
+            for f in fs
+            if f.endswith(".parquet")
+        )
+        if os.path.isdir(path)
+        else ([path] if path.endswith(".parquet") else [])
+    )
     if not files:
         continue
     groups = defaultdict(list)

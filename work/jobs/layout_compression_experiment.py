@@ -34,6 +34,7 @@ Output: work/measure/layout_compression_<start>.txt (and the usual run summary i
 Takes about 15-20 minutes. Stop the history server first (it slows timed runs).
 Clean-up afterwards (optional): DROP TABLE lake.kk_lab.ev90_<name> PURGE for each copy.
 """
+
 import datetime as dt
 import json
 import os
@@ -49,12 +50,12 @@ import pyarrow.parquet as pq  # noqa: E402
 
 LAB_NS = "lake.kk_lab"
 SRC = K.T_EVENTS
-RANGE = ("2026-07-03 00:00:00", "2026-10-01 00:00:00")      # last 90 days of the window
+RANGE = ("2026-07-03 00:00:00", "2026-10-01 00:00:00")  # last 90 days of the window
 ROUNDS = 4
-SMALL_TASKS = 40                                           # files per day in the small-files copy
+SMALL_TASKS = 40  # files per day in the small-files copy
 OUT_DIR = "/home/jovyan/work/measure"
 
-COPIES = {   # name: (codec, small files?)
+COPIES = {  # name: (codec, small files?)
     "ev90_zstd": ("zstd", False),
     "ev90_snappy": ("snappy", False),
     "ev90_gzip": ("gzip", False),
@@ -69,18 +70,21 @@ QUERIES = {
                   count_if(event_type = 'view') AS views,
                   count_if(event_type = 'add_to_cart') AS cart_adds,
                   count_if(event_type = 'purchase') AS purchases
-           FROM {t} GROUP BY 1, 2"""),
+           FROM {t} GROUP BY 1, 2""",
+    ),
     "Q2 one day by category": (
         ("2026-09-15 00:00:00", "2026-09-16 00:00:00"),
         """SELECT category, count_if(event_type = 'view') AS views,
                   count_if(event_type = 'purchase') AS purchases
            FROM {t} WHERE event_ts >= TIMESTAMP '2026-09-15 00:00:00'
                       AND event_ts <  TIMESTAMP '2026-09-16 00:00:00'
-           GROUP BY 1"""),
+           GROUP BY 1""",
+    ),
     "Q3 every column, every row": (
         RANGE,
         """SELECT count(*) AS n_rows, sum(CAST(xxhash64(*) AS DECIMAL(38,0))) AS checksum
-           FROM {t}"""),
+           FROM {t}""",
+    ),
 }
 
 
@@ -107,7 +111,7 @@ class SparkInput:
         if before is None:
             return None
         total, last = None, None
-        for _ in range(10):                        # the UI catches up a moment after collect()
+        for _ in range(10):  # the UI catches up a moment after collect()
             now = self._stages()
             if now is None:
                 return None
@@ -122,14 +126,17 @@ class SparkInput:
 
 
 def where_overlaps(rng):
-    return (f"readable_metrics.event_ts.upper_bound >= TIMESTAMP '{rng[0]}' "
-            f"AND readable_metrics.event_ts.lower_bound < TIMESTAMP '{rng[1]}'")
+    return (
+        f"readable_metrics.event_ts.upper_bound >= TIMESTAMP '{rng[0]}' "
+        f"AND readable_metrics.event_ts.lower_bound < TIMESTAMP '{rng[1]}'"
+    )
 
 
 def file_stats(spark, t, rng=None):
     cond = "true" if rng is None else where_overlaps(rng)
-    r = spark.sql(f"SELECT count(*) n, coalesce(sum(file_size_in_bytes), 0) b FROM {t}.files "
-                  f"WHERE {cond}").first()
+    r = spark.sql(
+        f"SELECT count(*) n, coalesce(sum(file_size_in_bytes), 0) b FROM {t}.files WHERE {cond}"
+    ).first()
     return r["n"], r["b"]
 
 
@@ -168,15 +175,23 @@ def build_copy(spark, name, codec, small, log):
                                  'write.distribution-mode'='{"none" if small else "hash"}',
                                  'write.spark.fanout.enabled'='true')
                   AS SELECT * FROM {SRC} WHERE false""")
-    src = (f"SELECT {'/*+ REPARTITION(' + str(SMALL_TASKS) + ') */ ' if small else ''}* FROM {SRC} "
-           f"WHERE event_ts >= TIMESTAMP '{RANGE[0]}' AND event_ts < TIMESTAMP '{RANGE[1]}'")
+    src = (
+        f"SELECT {'/*+ REPARTITION(' + str(SMALL_TASKS) + ') */ ' if small else ''}* FROM {SRC} "
+        f"WHERE event_ts >= TIMESTAMP '{RANGE[0]}' AND event_ts < TIMESTAMP '{RANGE[1]}'"
+    )
     t0 = time.time()
     spark.sql(f"INSERT INTO {t} {src}")
     secs = round(time.time() - t0, 1)
     n, b = file_stats(spark, t)
-    info = {"codec_property": codec, "codec_in_files": actual_codec(spark, t), "write_s": secs,
-            "files": n, "mb": mb(b), "avg_mb": round(b / n / 2**20, 3) if n else 0,
-            "rows": spark.table(t).count()}
+    info = {
+        "codec_property": codec,
+        "codec_in_files": actual_codec(spark, t),
+        "write_s": secs,
+        "files": n,
+        "mb": mb(b),
+        "avg_mb": round(b / n / 2**20, 3) if n else 0,
+        "rows": spark.table(t).count(),
+    }
     log.step(f"built {name}", **info)
     return t, info
 
@@ -184,15 +199,17 @@ def build_copy(spark, name, codec, small, log):
 # ------------------------------------------------------------------ timed queries
 def run_queries(spark, tables, ui, log, label):
     """tables: {name: table}. Returns result lines and whether every copy gave the same answers."""
-    lines = [f"{'query':28s} {'copy':18s} {'files':>6s} {'MB planned':>10s} {'MB read':>8s} "
-             f"{'cold s':>7s} {'warm s (2-4)':>18s} {'median':>7s}"]
+    lines = [
+        f"{'query':28s} {'copy':18s} {'files':>6s} {'MB planned':>10s} {'MB read':>8s} "
+        f"{'cold s':>7s} {'warm s (2-4)':>18s} {'median':>7s}"
+    ]
     all_same = True
     for q, (rng, sql) in QUERIES.items():
         times = {n: [] for n in tables}
         read = {n: [] for n in tables}
         answers = {}
         for _ in range(ROUNDS):
-            for name, t in tables.items():       # alternate copies so none always goes first
+            for name, t in tables.items():  # alternate copies so none always goes first
                 before = ui.snapshot()
                 t0 = time.time()
                 rows = spark.sql(sql.format(t=t)).collect()
@@ -207,11 +224,21 @@ def run_queries(spark, tables, ui, log, label):
             med = statistics.median(warm)
             got = [x for x in read[name][1:] if x is not None]
             mb_read = mb(statistics.median(got)) if got else None
-            log.step(f"{label} {q} | {name}", files=nf, mb_planned=mb(b), mb_read=mb_read,
-                     cold_s=times[name][0], warm_s=warm, median_s=med, same_answer=same)
-            lines.append(f"{q:28s} {name:18s} {nf:>6,} {mb(b):>10,.1f} "
-                         f"{'n/a' if mb_read is None else f'{mb_read:,.1f}':>8s} {times[name][0]:>7.2f} "
-                         f"{', '.join(f'{x:.2f}' for x in warm):>18s} {med:>7.2f}")
+            log.step(
+                f"{label} {q} | {name}",
+                files=nf,
+                mb_planned=mb(b),
+                mb_read=mb_read,
+                cold_s=times[name][0],
+                warm_s=warm,
+                median_s=med,
+                same_answer=same,
+            )
+            lines.append(
+                f"{q:28s} {name:18s} {nf:>6,} {mb(b):>10,.1f} "
+                f"{'n/a' if mb_read is None else f'{mb_read:,.1f}':>8s} {times[name][0]:>7.2f} "
+                f"{', '.join(f'{x:.2f}' for x in warm):>18s} {med:>7.2f}"
+            )
         lines.append(f"{'':28s} same answer on every copy: {same}")
     return lines, all_same
 
@@ -221,13 +248,20 @@ def table_state(spark, t):
     n, b = file_stats(spark, t)
     dn, db = on_disk(spark, t)
     snaps = spark.sql(f"SELECT count(*) n FROM {t}.snapshots").first()["n"]
-    return {"files_in_table": n, "mb_in_table": mb(b), "files_on_disk": dn, "mb_on_disk": mb(db),
-            "snapshots": snaps}
+    return {
+        "files_in_table": n,
+        "mb_in_table": mb(b),
+        "files_on_disk": dn,
+        "mb_on_disk": mb(db),
+        "snapshots": snaps,
+    }
 
 
 def fmt_state(s):
-    return (f"{s['files_in_table']:>6,} files in the table ({s['mb_in_table']:,.1f} MB) | "
-            f"{s['files_on_disk']:>6,} files on disk ({s['mb_on_disk']:,.1f} MB) | {s['snapshots']} snapshots")
+    return (
+        f"{s['files_in_table']:>6,} files in the table ({s['mb_in_table']:,.1f} MB) | "
+        f"{s['files_on_disk']:>6,} files on disk ({s['mb_on_disk']:,.1f} MB) | {s['snapshots']} snapshots"
+    )
 
 
 def maintain_small(spark, t, log):
@@ -240,20 +274,31 @@ def maintain_small(spark, t, log):
     t0 = time.time()
     r = spark.sql(f"CALL lake.system.rewrite_data_files(table => '{ident}')").first()
     s1 = table_state(spark, t)
-    log.step("small compacted", rewritten=r["rewritten_data_files_count"], added=r["added_data_files_count"],
-             seconds=round(time.time() - t0, 1), **s1)
-    out.append(f"  after compaction       {fmt_state(s1)}   "
-               f"(rewrote {r['rewritten_data_files_count']:,} files into {r['added_data_files_count']:,}, "
-               f"{time.time() - t0:.1f} s; the old files stay on disk for time travel)")
+    log.step(
+        "small compacted",
+        rewritten=r["rewritten_data_files_count"],
+        added=r["added_data_files_count"],
+        seconds=round(time.time() - t0, 1),
+        **s1,
+    )
+    out.append(
+        f"  after compaction       {fmt_state(s1)}   "
+        f"(rewrote {r['rewritten_data_files_count']:,} files into {r['added_data_files_count']:,}, "
+        f"{time.time() - t0:.1f} s; the old files stay on disk for time travel)"
+    )
 
     now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
-    r = spark.sql(f"CALL lake.system.expire_snapshots(table => '{ident}', "
-                  f"older_than => TIMESTAMP '{now}', retain_last => 1)").first()
+    r = spark.sql(
+        f"CALL lake.system.expire_snapshots(table => '{ident}', "
+        f"older_than => TIMESTAMP '{now}', retain_last => 1)"
+    ).first()
     s2 = table_state(spark, t)
     log.step("small snapshots expired", deleted_data_files=r["deleted_data_files_count"], **s2)
-    out.append(f"  after snapshot expiry  {fmt_state(s2)}   "
-               f"(deleted {r['deleted_data_files_count']:,} data files no kept snapshot needs; "
-               f"time travel to the pre-compaction version is now gone)")
+    out.append(
+        f"  after snapshot expiry  {fmt_state(s2)}   "
+        f"(deleted {r['deleted_data_files_count']:,} data files no kept snapshot needs; "
+        f"time travel to the pre-compaction version is now gone)"
+    )
 
     # Simulated orphan: a copy of one data file under a new name, dated 48 h back, standing in
     # for what a killed write leaves behind (files written, commit never made).
@@ -266,12 +311,15 @@ def maintain_small(spark, t, log):
     out.append(f"  simulated orphan added {fmt_state(s3)}   (1 file on disk that no snapshot points to)")
 
     cutoff = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=24)).strftime("%Y-%m-%d %H:%M:%S")
-    removed = spark.sql(f"CALL lake.system.remove_orphan_files(table => '{ident}', "
-                        f"older_than => TIMESTAMP '{cutoff}')").collect()
+    removed = spark.sql(
+        f"CALL lake.system.remove_orphan_files(table => '{ident}', older_than => TIMESTAMP '{cutoff}')"
+    ).collect()
     s4 = table_state(spark, t)
     log.step("small orphans removed", removed=[r[0] for r in removed], **s4)
-    out.append(f"  after orphan clean-up  {fmt_state(s4)}   (removed {len(removed)} file(s): "
-               f"{', '.join(os.path.basename(r[0]) for r in removed) or 'none'})")
+    out.append(
+        f"  after orphan clean-up  {fmt_state(s4)}   (removed {len(removed)} file(s): "
+        f"{', '.join(os.path.basename(r[0]) for r in removed) or 'none'})"
+    )
     out.append(f"  orphan gone from disk: {not os.path.exists(orphan)}")
     return out
 
@@ -282,12 +330,15 @@ def main(spark, args, log):
     ui = SparkInput(spark)
     spark.sql(f"CREATE NAMESPACE IF NOT EXISTS {LAB_NS}")
     src_codec = K.table_property(spark, SRC, "write.parquet.compression-codec")
-    lines = [f"Layout experiment 2: compression, small files, maintenance  {started:%Y-%m-%d %H:%M} UTC  "
-             f"app {spark.sparkContext.applicationId}",
-             f"source: {SRC}, {RANGE[0][:10]} .. {RANGE[1][:10]} (exclusive), partitioned by day",
-             f"real table codec: property {src_codec or 'not set (Iceberg default)'}, "
-             f"in its files {actual_codec(spark, SRC)}",
-             f"Spark UI for 'MB read': {ui.base}", ""]
+    lines = [
+        f"Layout experiment 2: compression, small files, maintenance  {started:%Y-%m-%d %H:%M} UTC  "
+        f"app {spark.sparkContext.applicationId}",
+        f"source: {SRC}, {RANGE[0][:10]} .. {RANGE[1][:10]} (exclusive), partitioned by day",
+        f"real table codec: property {src_codec or 'not set (Iceberg default)'}, "
+        f"in its files {actual_codec(spark, SRC)}",
+        f"Spark UI for 'MB read': {ui.base}",
+        "",
+    ]
 
     tables, info = {}, {}
     for name, (codec, small) in COPIES.items():
@@ -297,10 +348,14 @@ def main(spark, args, log):
         raise K.PipelineStop(f"copies differ in row count: {rows}")
 
     lines.append(f"Copies ({rows.pop():,} rows each)")
-    lines.append(f"  {'copy':12s} {'codec (property / in files)':30s} {'files':>6s} {'MB':>8s} {'avg MB':>8s} {'write s':>8s}")
+    lines.append(
+        f"  {'copy':12s} {'codec (property / in files)':30s} {'files':>6s} {'MB':>8s} {'avg MB':>8s} {'write s':>8s}"
+    )
     for n, i in info.items():
-        lines.append(f"  {n:12s} {i['codec_property'] + ' / ' + i['codec_in_files']:30s} {i['files']:>6,} "
-                     f"{i['mb']:>8,.1f} {i['avg_mb']:>8.3f} {i['write_s']:>8.1f}")
+        lines.append(
+            f"  {n:12s} {i['codec_property'] + ' / ' + i['codec_in_files']:30s} {i['files']:>6,} "
+            f"{i['mb']:>8,.1f} {i['avg_mb']:>8.3f} {i['write_s']:>8.1f}"
+        )
     lines.append("")
 
     q_lines, same = run_queries(spark, tables, ui, log, "A")
@@ -308,13 +363,17 @@ def main(spark, args, log):
 
     lines += maintain_small(spark, tables["ev90_small"], log) + [""]
 
-    q_lines, same_b = run_queries(spark, {"ev90_zstd": tables["ev90_zstd"],
-                                          "ev90_small_compacted": tables["ev90_small"]}, ui, log, "B")
+    q_lines, same_b = run_queries(
+        spark, {"ev90_zstd": tables["ev90_zstd"], "ev90_small_compacted": tables["ev90_small"]}, ui, log, "B"
+    )
     lines += ["Part B: the small-files copy after compaction, against the one-file-per-day copy"] + q_lines
-    lines += ["", "files / MB planned = data files whose event_ts range overlaps the query (what the table",
-              "plans to open). MB read = bytes Spark actually read (stage input, median of rounds 2-4).",
-              "Cold = round 1; median of rounds 2-4 reported. Same machine, same container limits.",
-              f"All answers identical across copies: {same and same_b}"]
+    lines += [
+        "",
+        "files / MB planned = data files whose event_ts range overlaps the query (what the table",
+        "plans to open). MB read = bytes Spark actually read (stage input, median of rounds 2-4).",
+        "Cold = round 1; median of rounds 2-4 reported. Same machine, same container limits.",
+        f"All answers identical across copies: {same and same_b}",
+    ]
 
     os.makedirs(OUT_DIR, exist_ok=True)
     path = f"{OUT_DIR}/layout_compression_{started:%Y%m%dT%H%M%SZ}.txt"

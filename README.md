@@ -63,6 +63,40 @@ Expected (cohort as given): 5,310,290 raw order lines → 5,089,479 curated; 107
 
 No secrets are committed: `.env` is git-ignored and only `.env.example` (empty values) is in the repo.
 
+### Tested on
+
+- Windows 11 Business, Docker Engine 29.9.3 (Docker Desktop on WSL2).
+- Image `quay.io/jupyter/pyspark-notebook:2026-07-13`: Python 3.13.14, Spark 4.1.2, Java 21.0.11,
+  pyarrow 24.0.0, pandas 2.2.3; Iceberg Spark runtime 1.11.0; DuckDB 2.0.1 in the 2 GB laptop container.
+- Container limits as pinned in `docker-compose.yml`: Spark 4 CPUs / 6 GB, laptop 2 CPUs / 2 GB.
+- **Fresh-clone rebuild** (section 0 in a new folder with new data volumes), 18 Dec 2026, at commit
+  `d4b39a51a8e05d384818391a41de1dd11acf474c`: every expected count above matched, the month rerun and its
+  reconciliation passed, and `compare_promo` reported 0 differing metrics.
+- Later commits change the runbook text, add the lint settings and reformat the code (imports sorted, one
+  unused import removed; no change to what the code does). Checked with a run on the 2% dev sample into
+  separate test tables, 18 Dec 2026: the same counts as before the change
+  (`work/runs/20261218T103907Z_run_all_dev_all.json`).
+
+### Python, requirements and code checks
+
+- **Python 3.13** (`.python-version`), the version in the provided image. Inside Docker nothing needs
+  installing except DuckDB (section 0).
+- **`requirements.txt`** pins the image's PySpark, pyarrow and pandas (so the code can be checked outside
+  Docker against the same versions), DuckDB, and the lint tool `ruff`.
+- **Lint and format:** rules are listed explicitly in `ruff.toml`, so a newer ruff cannot change the
+  result by turning on more rules.
+
+  ```bash
+  python -m venv .venv && . .venv/bin/activate      # Windows: .venv\Scripts\activate
+  pip install ruff==0.16.9
+  ruff check .
+  ruff format --check .
+  ```
+- **Not checked, on purpose:** `generate_history.py` and `analyst_promo_report.py`. Both were supplied
+  with the lab and are kept exactly as provided: the generator defines the raw exports (the evidence),
+  and Adwoa's script is the baseline that is measured "exactly as she runs it". Reformatting either would
+  make it differ from what was supplied.
+
 ---
 
 # Environment as provided

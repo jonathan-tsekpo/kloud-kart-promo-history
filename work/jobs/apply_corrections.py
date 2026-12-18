@@ -16,6 +16,7 @@ correction_reason and correction_raised_on, so it says why):
     docker compose exec spark spark-submit /home/jovyan/work/jobs/apply_corrections.py --copy dev
     docker compose exec spark spark-submit /home/jovyan/work/jobs/apply_corrections.py --copy dev --month 2026-03
 """
+
 import os
 import sys
 
@@ -28,26 +29,42 @@ def prepare(spark, root, order_keys):
     """Return (usable corrections, quarantined rows, counts). order_keys: order_id, line_no, line_value_ghs."""
     path = f"{root}/corrections/finance_corrections.csv"
     K.check_csv_header(path, "corrections")
-    raw = (spark.read.schema(K.CORR_CSV).option("header", True)
-           .option("columnNameOfCorruptRecord", "_corrupt").csv(path).cache())
+    raw = (
+        spark.read.schema(K.CORR_CSV)
+        .option("header", True)
+        .option("columnNameOfCorruptRecord", "_corrupt")
+        .csv(path)
+        .cache()
+    )
     total = raw.count()
-    parsed = (raw
-              .withColumn("line_no_i", F.expr("try_cast(line_no as int)"))
-              .withColumn("disc", F.expr("try_cast(correct_discount_ghs as decimal(12,2))"))
-              .withColumn("raised", F.expr("try_cast(raised_on as date)")))
-    unparsable = (F.col("_corrupt").isNotNull() | F.col("order_id").isNull() | F.col("line_no_i").isNull()
-                  | F.col("disc").isNull() | (F.col("disc") < 0) | F.col("raised").isNull())
+    parsed = (
+        raw.withColumn("line_no_i", F.expr("try_cast(line_no as int)"))
+        .withColumn("disc", F.expr("try_cast(correct_discount_ghs as decimal(12,2))"))
+        .withColumn("raised", F.expr("try_cast(raised_on as date)"))
+    )
+    unparsable = (
+        F.col("_corrupt").isNotNull()
+        | F.col("order_id").isNull()
+        | F.col("line_no_i").isNull()
+        | F.col("disc").isNull()
+        | (F.col("disc") < 0)
+        | F.col("raised").isNull()
+    )
     q_parse = parsed.filter(unparsable).withColumn("quarantine_reason", F.lit("does not parse"))
     ok = parsed.filter(~unparsable)
 
     # identical repeats collapse; conflicting values for one line are quarantined
     per_key = ok.groupBy("order_id", "line_no_i").agg(
-        F.count("*").alias("n_rows"), F.countDistinct("disc").alias("n_values"),
-        F.first("disc").alias("disc"), F.first("reason").alias("reason"),
-        F.first("raised").alias("raised"))
+        F.count("*").alias("n_rows"),
+        F.countDistinct("disc").alias("n_values"),
+        F.first("disc").alias("disc"),
+        F.first("reason").alias("reason"),
+        F.first("raised").alias("raised"),
+    )
     conflict_keys = per_key.filter("n_values > 1").select("order_id", "line_no_i")
-    q_conflict = (ok.join(conflict_keys, ["order_id", "line_no_i"], "left_semi")
-                  .withColumn("quarantine_reason", F.lit("same line, different values")))
+    q_conflict = ok.join(conflict_keys, ["order_id", "line_no_i"], "left_semi").withColumn(
+        "quarantine_reason", F.lit("same line, different values")
+    )
     keys = per_key.filter("n_values = 1")
     repeated_rows = keys.agg(F.coalesce(F.sum(F.col("n_rows") - 1), F.lit(0))).first()[0]
 
@@ -56,17 +73,29 @@ def prepare(spark, root, order_keys):
     matched = keys.join(ok_keys, ["order_id", "line_no_i"], "left").cache()
     q_nomatch_keys = matched.filter(F.col("line_value_ghs").isNull()).select("order_id", "line_no_i")
     q_too_big_keys = matched.filter(F.col("disc") > F.col("line_value_ghs")).select("order_id", "line_no_i")
-    q_nomatch = (ok.join(q_nomatch_keys, ["order_id", "line_no_i"], "left_semi")
-                 .withColumn("quarantine_reason", F.lit("no matching order line")))
-    q_too_big = (ok.join(q_too_big_keys, ["order_id", "line_no_i"], "left_semi")
-                 .withColumn("quarantine_reason", F.lit("discount above line value")))
-    usable = (matched.filter(F.col("line_value_ghs").isNotNull() & (F.col("disc") <= F.col("line_value_ghs")))
-              .select("order_id", F.col("line_no_i").alias("line_no"),
-                      F.col("disc").alias("correct_discount_ghs"), "reason", "raised"))
+    q_nomatch = ok.join(q_nomatch_keys, ["order_id", "line_no_i"], "left_semi").withColumn(
+        "quarantine_reason", F.lit("no matching order line")
+    )
+    q_too_big = ok.join(q_too_big_keys, ["order_id", "line_no_i"], "left_semi").withColumn(
+        "quarantine_reason", F.lit("discount above line value")
+    )
+    usable = matched.filter(
+        F.col("line_value_ghs").isNotNull() & (F.col("disc") <= F.col("line_value_ghs"))
+    ).select(
+        "order_id",
+        F.col("line_no_i").alias("line_no"),
+        F.col("disc").alias("correct_discount_ghs"),
+        "reason",
+        "raised",
+    )
 
     cols = ["order_id", "line_no", "correct_discount_ghs", "reason", "raised_on", "quarantine_reason"]
-    quarantine = (q_parse.select(*cols).unionByName(q_conflict.select(*cols))
-                  .unionByName(q_nomatch.select(*cols)).unionByName(q_too_big.select(*cols)))
+    quarantine = (
+        q_parse.select(*cols)
+        .unionByName(q_conflict.select(*cols))
+        .unionByName(q_nomatch.select(*cols))
+        .unionByName(q_too_big.select(*cols))
+    )
     counts = {"rows_in_file": total, "repeated_rows_collapsed": int(repeated_rows)}
     for r in quarantine.groupBy("quarantine_reason").count().collect():
         counts[f"quarantined: {r['quarantine_reason']}"] = r["count"]
@@ -83,16 +112,20 @@ def main(spark, args, log):
     log.step("checked list", **counts, quarantined_pct=round(pct, 2))
 
     # the quarantine table always reflects the whole list, whatever the scope
-    (quarantine.withColumn("run_started_utc", F.lit(log.doc["started_utc"]))
-     .writeTo(K.T_QUARANTINE).overwrite(F.lit(True)))
+    (
+        quarantine.withColumn("run_started_utc", F.lit(log.doc["started_utc"]))
+        .writeTo(K.T_QUARANTINE)
+        .overwrite(F.lit(True))
+    )
 
     if pct > args.max_unusable_pct:
         raise K.PipelineStop(
             f"{counts['quarantined_total']} of {counts['rows_in_file']} corrections ({pct:.2f}%) "
             f"cannot be applied; the limit is {args.max_unusable_pct}%. No correction was applied. "
-            f"See {K.T_QUARANTINE}.")
+            f"See {K.T_QUARANTINE}."
+        )
 
-    if args.month:   # only corrections for order lines in that month
+    if args.month:  # only corrections for order lines in that month
         s, e = K.month_bounds(args.month)
         in_month = lines.filter(K.ts_range("order_ts", s, e)).select("order_id", "line_no")
         usable = usable.join(in_month, ["order_id", "line_no"], "left_semi")
@@ -100,16 +133,23 @@ def main(spark, args, log):
     # MERGE source no longer reads order_lines, the table the MERGE is changing.
     # (Iceberg/Spark cannot plan a MERGE whose source refers back to its own target.)
     rows = usable.collect()
-    if not rows:   # e.g. a month with no corrections: nothing to merge, no commit
-        log.step("merged", lines_changed=0, discount_changed_lines=0, discount_added_ghs="0.00",
-                 skipped="no corrections for order lines in scope")
+    if not rows:  # e.g. a month with no corrections: nothing to merge, no commit
+        log.step(
+            "merged",
+            lines_changed=0,
+            discount_changed_lines=0,
+            discount_added_ghs="0.00",
+            skipped="no corrections for order lines in scope",
+        )
         return
     frozen = spark.createDataFrame(rows, usable.schema)
     frozen.createOrReplaceTempView("kk_corrections")
     # a line needs the MERGE if its discount differs OR it does not yet say why (mid-lab change)
-    needs = ("t.discount_ghs <> c.correct_discount_ghs "
-             "OR t.correction_reason IS NULL OR t.correction_reason <> c.reason "
-             "OR t.correction_raised_on IS NULL OR t.correction_raised_on <> c.raised")
+    needs = (
+        "t.discount_ghs <> c.correct_discount_ghs "
+        "OR t.correction_reason IS NULL OR t.correction_reason <> c.reason "
+        "OR t.correction_raised_on IS NULL OR t.correction_raised_on <> c.raised"
+    )
     before = spark.sql(f"""
         SELECT count(*) AS lines,
                sum(CASE WHEN t.discount_ghs <> c.correct_discount_ghs THEN 1 ELSE 0 END) AS discount_lines,
@@ -124,10 +164,13 @@ def main(spark, args, log):
     tags = {}
     if before["lines"]:
         stamp = log.started.strftime("%Y%m%dT%H%M%SZ")
-        tags = {"before": f"corr_{args.month or 'all'}_{stamp}_before".replace("-", ""),
-                "after": f"corr_{args.month or 'all'}_{stamp}_after".replace("-", "")}
-        spark.sql(f"ALTER TABLE {K.T_ORDER_LINES} CREATE TAG `{tags['before']}` "
-                  f"RETAIN {K.AUDIT_TAG_DAYS} DAYS")
+        tags = {
+            "before": f"corr_{args.month or 'all'}_{stamp}_before".replace("-", ""),
+            "after": f"corr_{args.month or 'all'}_{stamp}_after".replace("-", ""),
+        }
+        spark.sql(
+            f"ALTER TABLE {K.T_ORDER_LINES} CREATE TAG `{tags['before']}` RETAIN {K.AUDIT_TAG_DAYS} DAYS"
+        )
 
     spark.sql(f"""
         MERGE INTO {K.T_ORDER_LINES} t
@@ -139,12 +182,19 @@ def main(spark, args, log):
             t.correction_reason = c.reason,
             t.correction_raised_on = c.raised""")
     if tags:
-        spark.sql(f"ALTER TABLE {K.T_ORDER_LINES} CREATE TAG `{tags['after']}` "
-                  f"RETAIN {K.AUDIT_TAG_DAYS} DAYS")
+        spark.sql(
+            f"ALTER TABLE {K.T_ORDER_LINES} CREATE TAG `{tags['after']}` RETAIN {K.AUDIT_TAG_DAYS} DAYS"
+        )
     snap, op, summ = K.last_snapshot(spark, K.T_ORDER_LINES)
-    log.step("merged", lines_changed=before["lines"], discount_changed_lines=before["discount_lines"],
-             discount_added_ghs=str(before["change_ghs"]),
-             snapshot_id=snap, operation=op, audit_tags=tags)
+    log.step(
+        "merged",
+        lines_changed=before["lines"],
+        discount_changed_lines=before["discount_lines"],
+        discount_added_ghs=str(before["change_ghs"]),
+        snapshot_id=snap,
+        operation=op,
+        audit_tags=tags,
+    )
 
 
 if __name__ == "__main__":

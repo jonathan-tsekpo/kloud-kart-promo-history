@@ -15,13 +15,14 @@ Tuning experiments (each run's settings are recorded in its run summary):
     ... --no-prune                                    # the original version (all event columns shuffled)
     ... --conf spark.sql.shuffle.partitions=32        # one Spark setting for this run only
 """
+
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import kk_common as K  # noqa: E402
 import apply_corrections  # noqa: E402
 import build_promo_performance as B  # noqa: E402
+import kk_common as K  # noqa: E402
 from pyspark.sql import functions as F  # noqa: E402
 
 OUT_DIR = "/home/jovyan/work/baseline"
@@ -38,15 +39,16 @@ def main(spark, args, log):
     lines = K.clean_order_lines(K.read_order_lines(spark, root))
     usable, _, counts = apply_corrections.prepare(spark, root, lines)
     corr = usable.select("order_id", "line_no", F.col("correct_discount_ghs").alias("_cd"))
-    lines = (lines.join(F.broadcast(corr), ["order_id", "line_no"], "left")
-             .withColumn("discount_ghs", F.coalesce("_cd", "discount_ghs").cast("decimal(12,2)"))
-             .withColumn("net_ghs", (F.col("line_value_ghs") - F.col("discount_ghs")).cast("decimal(14,2)"))
-             .drop("_cd"))
+    lines = (
+        lines.join(F.broadcast(corr), ["order_id", "line_no"], "left")
+        .withColumn("discount_ghs", F.coalesce("_cd", "discount_ghs").cast("decimal(12,2)"))
+        .withColumn("net_ghs", (F.col("line_value_ghs") - F.col("discount_ghs")).cast("decimal(14,2)"))
+        .drop("_cd")
+    )
     log.step("order lines + corrections planned", corrections=counts["usable_lines"])
 
     raw = K.read_events(spark, root)
-    ev = (raw.withColumn("event_date", F.to_date("event_ts"))
-          .filter(F.col("event_date").isin(days)))
+    ev = raw.withColumn("event_date", F.to_date("event_ts")).filter(F.col("event_date").isin(days))
     if not args.no_prune:
         # Tuning hypothesis 1 (2026-12-16): carry only the 5 columns the promotion table
         # needs through the duplicate-removal shuffle, instead of every event column.
@@ -54,7 +56,7 @@ def main(spark, args, log):
     ev = ev.dropDuplicates(["event_id"])
     log.step("events planned (file layout checked)", pruned=not args.no_prune)
 
-    out = B.build(spark, promos, products, lines, ev).toPandas()   # the one big action
+    out = B.build(spark, promos, products, lines, ev).toPandas()  # the one big action
     log.step("promotion table computed", rows=len(out))
 
     os.makedirs(OUT_DIR, exist_ok=True)

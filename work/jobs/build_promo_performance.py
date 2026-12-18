@@ -17,45 +17,69 @@ days that some window uses are read from the fact tables.
 
     docker compose exec spark spark-submit /home/jovyan/work/jobs/build_promo_performance.py --copy dev
 """
+
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kk_common as K  # noqa: E402
-from pyspark.sql import Window, functions as F  # noqa: E402
+from pyspark.sql import Window  # noqa: E402
+from pyspark.sql import functions as F
 
 
 def windows(spark, promos):
     """One row per (promotion, day used): kind 'promo' or 'baseline'."""
     # window columns are prefixed w_ so they never clash with fact columns (order lines have promo_code too)
-    p = (promos.select(F.col("promo_code").alias("w_code"), F.col("category").alias("w_category"), "starts_at", "ends_at")
-         .withColumn("p_date", F.to_date("starts_at"))
-         .withColumn("tod_s", F.unix_timestamp("starts_at") - F.unix_timestamp(F.col("p_date").cast("timestamp")))
-         .withColumn("dur_s", F.unix_timestamp("ends_at") - F.unix_timestamp("starts_at")))
-    excluded = (promos.select(F.to_date("starts_at").alias("d"))
-                .unionByName(spark.createDataFrame([(x,) for x in K.OUTAGE_DAYS], "d string")
-                             .select(F.to_date("d").alias("d"))).distinct())
-    cand = (p.withColumn("k", F.explode(F.sequence(F.lit(1), F.lit(K.BASELINE_LOOKBACK))))
-            .withColumn("w_date", F.date_sub("p_date", F.col("k")))
-            .filter(F.col("w_date") >= F.lit(K.WINDOW_START).cast("date"))
-            .join(excluded, F.col("w_date") == F.col("d"), "left_anti"))
+    p = (
+        promos.select(
+            F.col("promo_code").alias("w_code"), F.col("category").alias("w_category"), "starts_at", "ends_at"
+        )
+        .withColumn("p_date", F.to_date("starts_at"))
+        .withColumn(
+            "tod_s", F.unix_timestamp("starts_at") - F.unix_timestamp(F.col("p_date").cast("timestamp"))
+        )
+        .withColumn("dur_s", F.unix_timestamp("ends_at") - F.unix_timestamp("starts_at"))
+    )
+    excluded = (
+        promos.select(F.to_date("starts_at").alias("d"))
+        .unionByName(
+            spark.createDataFrame([(x,) for x in K.OUTAGE_DAYS], "d string").select(F.to_date("d").alias("d"))
+        )
+        .distinct()
+    )
+    cand = (
+        p.withColumn("k", F.explode(F.sequence(F.lit(1), F.lit(K.BASELINE_LOOKBACK))))
+        .withColumn("w_date", F.date_sub("p_date", F.col("k")))
+        .filter(F.col("w_date") >= F.lit(K.WINDOW_START).cast("date"))
+        .join(excluded, F.col("w_date") == F.col("d"), "left_anti")
+    )
     rk = Window.partitionBy("w_code").orderBy("k")
-    base = (cand.withColumn("rn", F.row_number().over(rk)).filter(F.col("rn") <= K.BASELINE_DAYS)
-            .withColumn("kind", F.lit("baseline")))
+    base = (
+        cand.withColumn("rn", F.row_number().over(rk))
+        .filter(F.col("rn") <= K.BASELINE_DAYS)
+        .withColumn("kind", F.lit("baseline"))
+    )
     promo = p.withColumn("w_date", F.col("p_date")).withColumn("kind", F.lit("promo"))
     cols = ["w_code", "w_category", "kind", "w_date", "tod_s", "dur_s"]
-    return (promo.select(*cols).unionByName(base.select(*cols))
-            .withColumn("w_start", F.timestamp_seconds(
-                F.unix_timestamp(F.col("w_date").cast("timestamp")) + F.col("tod_s")))
-            .withColumn("w_end", F.timestamp_seconds(F.unix_timestamp("w_start") + F.col("dur_s")))
-            .drop("tod_s", "dur_s"))
+    return (
+        promo.select(*cols)
+        .unionByName(base.select(*cols))
+        .withColumn(
+            "w_start",
+            F.timestamp_seconds(F.unix_timestamp(F.col("w_date").cast("timestamp")) + F.col("tod_s")),
+        )
+        .withColumn("w_end", F.timestamp_seconds(F.unix_timestamp("w_start") + F.col("dur_s")))
+        .drop("tod_s", "dur_s")
+    )
 
 
 def in_window(fact, ts_col, date_col, w):
     """Facts (with a 'category' column) that fall inside a window on a matching category."""
-    return (fact.join(F.broadcast(w), fact[date_col] == w["w_date"])
-            .filter((F.col(ts_col) >= F.col("w_start")) & (F.col(ts_col) < F.col("w_end"))
-                    & ((F.col("w_category") == "ALL") | (F.col("category") == F.col("w_category")))))
+    return fact.join(F.broadcast(w), fact[date_col] == w["w_date"]).filter(
+        (F.col(ts_col) >= F.col("w_start"))
+        & (F.col(ts_col) < F.col("w_end"))
+        & ((F.col("w_category") == "ALL") | (F.col("category") == F.col("w_category")))
+    )
 
 
 def window_filter(w_rows, ts_col):
@@ -64,6 +88,7 @@ def window_filter(w_rows, ts_col):
     days merged into one range, combined as a balanced OR (a long chain of ORs can
     overflow Spark's planner)."""
     import datetime as dt
+
     days = set()
     for r in w_rows:
         d = r["w_start"].date()
@@ -76,21 +101,27 @@ def window_filter(w_rows, ts_col):
             spans[-1][1] = d + dt.timedelta(days=1)
         else:
             spans.append([d, d + dt.timedelta(days=1)])
-    conds = [(F.col(ts_col) >= F.lit(f"{a} 00:00:00").cast("timestamp"))
-             & (F.col(ts_col) < F.lit(f"{b} 00:00:00").cast("timestamp")) for a, b in spans]
+    conds = [
+        (F.col(ts_col) >= F.lit(f"{a} 00:00:00").cast("timestamp"))
+        & (F.col(ts_col) < F.lit(f"{b} 00:00:00").cast("timestamp"))
+        for a, b in spans
+    ]
 
     def any_of(cs):
         if len(cs) == 1:
             return cs[0]
         mid = len(cs) // 2
         return any_of(cs[:mid]) | any_of(cs[mid:])
+
     return any_of(conds) if conds else F.lit(False)
 
 
 def affected_codes(w, month):
     """Promotions with a window or comparison day overlapping the month."""
     s, e = K.month_bounds(month)
-    hit = w.filter((F.col("w_start") < F.lit(e).cast("timestamp")) & (F.col("w_end") > F.lit(s).cast("timestamp")))
+    hit = w.filter(
+        (F.col("w_start") < F.lit(e).cast("timestamp")) & (F.col("w_end") > F.lit(s).cast("timestamp"))
+    )
     return sorted(r["w_code"] for r in hit.select("w_code").distinct().collect())
 
 
@@ -122,41 +153,74 @@ def build(spark, promos, products, order_lines, events, codes=None):
         F.sum(F.when(F.col("status") == "pending", 1).otherwise(0)).alias("pending_lines"),
         F.count("*").alias("all_lines"),
         F.sum(F.when(bulk, 1).otherwise(0)).alias("bulk_lines"),
-        F.sum(F.when(bulk, F.col("net_ghs")).otherwise(0)).alias("bulk_revenue_ghs"))
+        F.sum(F.when(bulk, F.col("net_ghs")).otherwise(0)).alias("bulk_revenue_ghs"),
+    )
 
     ev = in_window(events.drop("category").join(cat, "product_id", "left"), "event_ts", "event_date", w)
     e = ev.groupBy("w_code", "kind", "w_date").agg(
         F.sum(F.when(F.col("event_type") == "view", 1).otherwise(0)).alias("views"),
         F.sum(F.when(F.col("event_type") == "add_to_cart", 1).otherwise(0)).alias("add_to_cart"),
-        F.sum(F.when(F.col("event_type") == "purchase", 1).otherwise(0)).alias("purchase_events"))
+        F.sum(F.when(F.col("event_type") == "purchase", 1).otherwise(0)).alias("purchase_events"),
+    )
 
-    metrics = ["orders", "units", "revenue_ghs", "discount_ghs", "pending_lines", "all_lines",
-               "bulk_lines", "bulk_revenue_ghs", "views", "add_to_cart", "purchase_events"]
-    per_day = (w.select("w_code", "kind", "w_date")
-               .join(o, ["w_code", "kind", "w_date"], "left")
-               .join(e, ["w_code", "kind", "w_date"], "left")
-               .fillna(0, subset=metrics))
+    metrics = [
+        "orders",
+        "units",
+        "revenue_ghs",
+        "discount_ghs",
+        "pending_lines",
+        "all_lines",
+        "bulk_lines",
+        "bulk_revenue_ghs",
+        "views",
+        "add_to_cart",
+        "purchase_events",
+    ]
+    per_day = (
+        w.select("w_code", "kind", "w_date")
+        .join(o, ["w_code", "kind", "w_date"], "left")
+        .join(e, ["w_code", "kind", "w_date"], "left")
+        .fillna(0, subset=metrics)
+    )
 
     promo_side = per_day.filter("kind = 'promo'").select(
-        F.col("w_code").alias("promo_code"), *[F.col(m).alias(f"promo_{m}") for m in metrics])
-    base_side = per_day.filter("kind = 'baseline'").groupBy(F.col("w_code").alias("promo_code")).agg(
-        F.count("*").alias("baseline_days_used"),
-        F.concat_ws(",", F.sort_array(F.collect_list(F.date_format("w_date", "yyyy-MM-dd"))))
-        .alias("baseline_dates"),
-        *[F.avg(m).alias(f"base_avg_{m}") for m in metrics])
+        F.col("w_code").alias("promo_code"), *[F.col(m).alias(f"promo_{m}") for m in metrics]
+    )
+    base_side = (
+        per_day.filter("kind = 'baseline'")
+        .groupBy(F.col("w_code").alias("promo_code"))
+        .agg(
+            F.count("*").alias("baseline_days_used"),
+            F.concat_ws(",", F.sort_array(F.collect_list(F.date_format("w_date", "yyyy-MM-dd")))).alias(
+                "baseline_dates"
+            ),
+            *[F.avg(m).alias(f"base_avg_{m}") for m in metrics],
+        )
+    )
 
-    out = (promos.join(promo_side, "promo_code", "left").join(base_side, "promo_code", "left"))
+    out = promos.join(promo_side, "promo_code", "left").join(base_side, "promo_code", "left")
     for m in ["orders", "units", "revenue_ghs", "views", "add_to_cart"]:
-        out = out.withColumn(f"lift_{m}",
-                             F.round(F.try_divide(F.col(f"promo_{m}").cast("double"),
-                                                  F.col(f"base_avg_{m}").cast("double")), 3))
-    out = (out
-           .withColumn("promo_view_to_order_pct",
-                       F.round(100 * F.try_divide(F.col("promo_orders").cast("double"),
-                                                  F.col("promo_views").cast("double")), 2))
-           .withColumn("promo_pending_share_pct",
-                       F.round(100 * F.try_divide(F.col("promo_pending_lines").cast("double"),
-                                                  F.col("promo_all_lines").cast("double")), 1)))
+        out = out.withColumn(
+            f"lift_{m}",
+            F.round(
+                F.try_divide(F.col(f"promo_{m}").cast("double"), F.col(f"base_avg_{m}").cast("double")), 3
+            ),
+        )
+    out = out.withColumn(
+        "promo_view_to_order_pct",
+        F.round(
+            100 * F.try_divide(F.col("promo_orders").cast("double"), F.col("promo_views").cast("double")), 2
+        ),
+    ).withColumn(
+        "promo_pending_share_pct",
+        F.round(
+            100
+            * F.try_divide(
+                F.col("promo_pending_lines").cast("double"), F.col("promo_all_lines").cast("double")
+            ),
+            1,
+        ),
+    )
     for c in [c for c in out.columns if c.startswith("base_avg_")]:
         out = out.withColumn(c, F.round(c, 2))
     return out.orderBy("starts_at")
@@ -168,8 +232,9 @@ def main(spark, args, log):
     codes = None
     if args.month and exists:
         codes = affected_codes(windows(spark, promos), args.month)
-    out = build(spark, promos, spark.table(K.T_PRODUCTS),
-                spark.table(K.T_ORDER_LINES), spark.table(K.T_EVENTS), codes)
+    out = build(
+        spark, promos, spark.table(K.T_PRODUCTS), spark.table(K.T_ORDER_LINES), spark.table(K.T_EVENTS), codes
+    )
     if codes is None:
         out.writeTo(K.T_PROMO_PERF).using("iceberg").createOrReplace()
     elif codes:
@@ -183,10 +248,14 @@ def main(spark, args, log):
                       WHEN MATCHED THEN UPDATE SET *
                       WHEN NOT MATCHED THEN INSERT *""")
     t = spark.table(K.T_PROMO_PERF)
-    log.step("written", promotions=t.count(),
-             recomputed=len(codes) if codes is not None else "all", recomputed_codes=codes,
-             short_baseline=t.filter(F.col("baseline_days_used") < K.BASELINE_DAYS).count(),
-             month_end_flagged=t.filter("is_month_end").count())
+    log.step(
+        "written",
+        promotions=t.count(),
+        recomputed=len(codes) if codes is not None else "all",
+        recomputed_codes=codes,
+        short_baseline=t.filter(F.col("baseline_days_used") < K.BASELINE_DAYS).count(),
+        month_end_flagged=t.filter("is_month_end").count(),
+    )
 
 
 if __name__ == "__main__":

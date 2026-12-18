@@ -26,6 +26,7 @@ only if it is not there yet.
 
     docker compose exec spark spark-submit /home/jovyan/work/jobs/evolve_tables.py --copy dev
 """
+
 import os
 import sys
 
@@ -33,13 +34,20 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kk_common as K  # noqa: E402
 
 CHANGES = {
-    K.T_EVENTS: {"columns": [("category", "STRING")],
-                 "partition": ("months(event_ts)", "days(event_ts)"),
-                 "properties": {"write.distribution-mode": "none"}},
-    K.T_ORDER_LINES: {"columns": [("category", "STRING"), ("correction_reason", "STRING"),
-                                  ("correction_raised_on", "DATE"),
-                                  ("order_ts_exported", "TIMESTAMP")],   # F-02, 17 Dec
-                      "partition": ("months(order_ts)", "days(order_ts)")},
+    K.T_EVENTS: {
+        "columns": [("category", "STRING")],
+        "partition": ("months(event_ts)", "days(event_ts)"),
+        "properties": {"write.distribution-mode": "none"},
+    },
+    K.T_ORDER_LINES: {
+        "columns": [
+            ("category", "STRING"),
+            ("correction_reason", "STRING"),
+            ("correction_raised_on", "DATE"),
+            ("order_ts_exported", "TIMESTAMP"),
+        ],  # F-02, 17 Dec
+        "partition": ("months(order_ts)", "days(order_ts)"),
+    },
 }
 
 
@@ -73,8 +81,9 @@ def main(spark, args, log):
         if old in before_parts:
             spark.sql(f"ALTER TABLE {table} REPLACE PARTITION FIELD {old} WITH {new}")
         elif new not in before_parts:
-            raise K.PipelineStop(f"{table}: unexpected partitioning {before_parts}; "
-                                 f"expected {old} or {new}. Nothing changed.")
+            raise K.PipelineStop(
+                f"{table}: unexpected partitioning {before_parts}; expected {old} or {new}. Nothing changed."
+            )
 
         props = {r["key"]: r["value"] for r in spark.sql(f"SHOW TBLPROPERTIES {table}").collect()}
         to_set = {k: v for k, v in change.get("properties", {}).items() if props.get(k) != v}
@@ -83,9 +92,13 @@ def main(spark, args, log):
             spark.sql(f"ALTER TABLE {table} SET TBLPROPERTIES ({kv})")
 
         spark.catalog.refreshTable(table)
-        log.step(f"{table.split('.')[-1]} evolved",
-                 columns_added=[c for c, _ in missing], partitioning_before=before_parts,
-                 partitioning_now=partitioning(spark, table), properties_set=to_set)
+        log.step(
+            f"{table.split('.')[-1]} evolved",
+            columns_added=[c for c, _ in missing],
+            partitioning_before=before_parts,
+            partitioning_now=partitioning(spark, table),
+            properties_set=to_set,
+        )
 
 
 if __name__ == "__main__":

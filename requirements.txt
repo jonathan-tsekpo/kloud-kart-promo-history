@@ -1,0 +1,14 @@
+# Python 3.13 (see .python-version).
+# Everything runs inside the provided Docker image quay.io/jupyter/pyspark-notebook:2026-07-13
+# (docker-compose.yml), which already contains the first three packages. They are pinned here to
+# the versions in that image (checked 18 Dec 2026), so the code can be checked outside Docker
+# against the same versions.
+pyspark==4.1.2
+pyarrow==24.0.0
+pandas==2.2.3
+
+# Single-machine comparison (ADR-001); installed into work/.pylib by README section 0
+duckdb==2.0.1
+
+# Lint and format checks (rules in ruff.toml)
+ruff==0.16.9

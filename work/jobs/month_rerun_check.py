@@ -21,6 +21,7 @@ Uses the tables' own history (time travel), so nothing is copied:
 
 Read-only. Output: work/measure/month_rerun_check_<month>_<time>.txt
 """
+
 import argparse
 import datetime as dt
 import glob
@@ -34,7 +35,7 @@ from pyspark.sql import functions as F  # noqa: E402
 from pyspark.sql import types as T  # noqa: E402
 
 OUT_DIR = "/home/jovyan/work/measure"
-FACTS = {K.T_EVENTS: "event_ts", K.T_ORDER_LINES: "order_ts"}   # the column each loader's month uses
+FACTS = {K.T_EVENTS: "event_ts", K.T_ORDER_LINES: "order_ts"}  # the column each loader's month uses
 
 
 def mark_path(month):
@@ -61,15 +62,21 @@ def run_history(month):
 
 
 def checksum(df):
-    r = df.agg(F.count(F.lit(1)).alias("n"),
-               F.sum(F.xxhash64(*df.columns).cast("decimal(38,0)")).alias("h")).first()
+    r = df.agg(
+        F.count(F.lit(1)).alias("n"), F.sum(F.xxhash64(*df.columns).cast("decimal(38,0)")).alias("h")
+    ).first()
     return r["n"], r["h"]
 
 
 def rounded(df):
-    return df.select([F.round(F.col(f.name), 6).alias(f.name)
-                      if isinstance(f.dataType, (T.DoubleType, T.FloatType)) else F.col(f.name)
-                      for f in df.schema.fields])
+    return df.select(
+        [
+            F.round(F.col(f.name), 6).alias(f.name)
+            if isinstance(f.dataType, (T.DoubleType, T.FloatType))
+            else F.col(f.name)
+            for f in df.schema.fields
+        ]
+    )
 
 
 def at(spark, table, snap):
@@ -81,10 +88,16 @@ def cmd_mark(spark, a):
     if last_full is None:
         raise K.PipelineStop("no successful full rebuild found in work/runs/")
     if since:
-        raise K.PipelineStop(f"{a.month} was rerun after the last full rebuild ({since[-1][4]}), so its "
-                             f"current rows are not the full rebuild's. Pick another month or rebuild first.")
-    mark = {"month": a.month, "marked_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
-            "last_full_rebuild": last_full[4], "snapshots": {}}
+        raise K.PipelineStop(
+            f"{a.month} was rerun after the last full rebuild ({since[-1][4]}), so its "
+            f"current rows are not the full rebuild's. Pick another month or rebuild first."
+        )
+    mark = {
+        "month": a.month,
+        "marked_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
+        "last_full_rebuild": last_full[4],
+        "snapshots": {},
+    }
     for t in list(FACTS) + [K.T_PROMO_PERF]:
         snap, op, _ = K.last_snapshot(spark, t)
         mark["snapshots"][t] = snap
@@ -92,7 +105,9 @@ def cmd_mark(spark, a):
     with open(mark_path(a.month), "w") as fh:
         json.dump(mark, fh, indent=2)
     print(json.dumps(mark, indent=2))
-    print(f"\nMarked. Now run:  spark-submit /home/jovyan/work/jobs/run_all.py --copy history --month {a.month}")
+    print(
+        f"\nMarked. Now run:  spark-submit /home/jovyan/work/jobs/run_all.py --copy history --month {a.month}"
+    )
 
 
 def cmd_compare(spark, a):
@@ -102,10 +117,13 @@ def cmd_compare(spark, a):
         raise K.PipelineStop(f"no mark for {a.month}: run 'mark --month {a.month}' before the rerun")
     _, since = run_history(a.month)
     s, e = K.month_bounds(a.month)
-    lines = [f"Month rerun check {a.month}  {dt.datetime.now(dt.timezone.utc):%Y-%m-%d %H:%M} UTC",
-             f"before = versions marked {mark['marked_utc'][:19]} UTC; last full rebuild before that: "
-             f"{mark['last_full_rebuild']}",
-             f"runs of {a.month} since the full rebuild: " + (", ".join(r[4] for r in since) or "none"), ""]
+    lines = [
+        f"Month rerun check {a.month}  {dt.datetime.now(dt.timezone.utc):%Y-%m-%d %H:%M} UTC",
+        f"before = versions marked {mark['marked_utc'][:19]} UTC; last full rebuild before that: "
+        f"{mark['last_full_rebuild']}",
+        f"runs of {a.month} since the full rebuild: " + (", ".join(r[4] for r in since) or "none"),
+        "",
+    ]
     ok = True
     for t, ts in FACTS.items():
         before_id = mark["snapshots"][t]
@@ -121,11 +139,14 @@ def cmd_compare(spark, a):
         same_in = only_before == 0 and only_after == 0 and n_b == n_a
         same_out = out_b == out_a
         ok = ok and same_in and same_out and before_id != after_id
-        lines += [f"{t}  (snapshot {before_id} -> {after_id}, rewritten: {before_id != after_id})",
-                  f"  {a.month}: rows before {n_b:,}, after {n_a:,}; only before {only_before:,}, "
-                  f"only after {only_after:,} -> identical: {same_in}",
-                  f"  every other month: before {out_b[0]:,} rows, after {out_a[0]:,} rows, "
-                  f"checksum equal: {out_b[1] == out_a[1]} -> untouched: {same_out}", ""]
+        lines += [
+            f"{t}  (snapshot {before_id} -> {after_id}, rewritten: {before_id != after_id})",
+            f"  {a.month}: rows before {n_b:,}, after {n_a:,}; only before {only_before:,}, "
+            f"only after {only_after:,} -> identical: {same_in}",
+            f"  every other month: before {out_b[0]:,} rows, after {out_a[0]:,} rows, "
+            f"checksum equal: {out_b[1] == out_a[1]} -> untouched: {same_out}",
+            "",
+        ]
 
     t = K.T_PROMO_PERF
     before_id = mark["snapshots"][t]
@@ -134,10 +155,13 @@ def cmd_compare(spark, a):
     only_before, only_after = b.exceptAll(a_).count(), a_.exceptAll(b).count()
     same = only_before == 0 and only_after == 0
     ok = ok and same
-    lines += [f"{t}  (snapshot {before_id} -> {after_id}, rewritten: {before_id != after_id})",
-              f"  rows before {b.count()}, after {a_.count()}; only before {only_before}, "
-              f"only after {only_after} -> identical: {same}", "",
-              f"RESULT: month rerun gives the same rows as the full rebuild and leaves the rest untouched: {ok}"]
+    lines += [
+        f"{t}  (snapshot {before_id} -> {after_id}, rewritten: {before_id != after_id})",
+        f"  rows before {b.count()}, after {a_.count()}; only before {only_before}, "
+        f"only after {only_after} -> identical: {same}",
+        "",
+        f"RESULT: month rerun gives the same rows as the full rebuild and leaves the rest untouched: {ok}",
+    ]
 
     os.makedirs(OUT_DIR, exist_ok=True)
     path = f"{OUT_DIR}/month_rerun_check_{a.month}_{dt.datetime.now(dt.timezone.utc):%Y%m%dT%H%M%SZ}.txt"

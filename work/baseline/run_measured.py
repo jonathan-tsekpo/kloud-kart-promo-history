@@ -15,6 +15,8 @@ Peak memory, two independent readings:
 - container_peak_mib: the container's high-water mark from its cgroup (memory.peak),
   everything in the container. Only on cgroup v2 kernels; "n/a" otherwise.
 """
+
+import argparse
 import csv
 import datetime as dt
 import glob
@@ -22,7 +24,6 @@ import os
 import resource
 import subprocess
 import sys
-import argparse
 import time
 
 ap = argparse.ArgumentParser()
@@ -54,7 +55,10 @@ def oom_kills():
 os.makedirs(OUT_DIR, exist_ok=True)
 files = len(glob.glob(f"{DATA}/clickstream/**/*.parquet", recursive=True))
 limit = read(f"{CG}/memory.max") or "n/a"
-print(f"job={ARGS.job} dataset={DATASET} clickstream_files={files} memory_limit={limit} cpus={os.cpu_count()}", flush=True)
+print(
+    f"job={ARGS.job} dataset={DATASET} clickstream_files={files} memory_limit={limit} cpus={os.cpu_count()}",
+    flush=True,
+)
 
 ooms_before = oom_kills()
 started = dt.datetime.now(dt.timezone.utc)
@@ -79,15 +83,40 @@ else:
 if ooms > 0:
     verdict += f"; kernel OOM kills: {ooms}"
 
-print(f"\nRESULT job={ARGS.job} dataset={DATASET} exit={rc} seconds={secs} process_peak_mib={process_peak_mib} "
-      f"container_peak_mib={container_peak_mib} verdict={verdict}", flush=True)
+print(
+    f"\nRESULT job={ARGS.job} dataset={DATASET} exit={rc} seconds={secs} process_peak_mib={process_peak_mib} "
+    f"container_peak_mib={container_peak_mib} verdict={verdict}",
+    flush=True,
+)
 runs_file = f"{OUT_DIR}/runs.csv" if ARGS.job == "analyst" else f"{OUT_DIR}/runs_duckdb.csv"
 new = not os.path.exists(runs_file)
 with open(runs_file, "a", newline="") as fh:
     w = csv.writer(fh)
     if new:
-        w.writerow(["utc_start", "dataset", "clickstream_files", "exit_code", "seconds",
-                    "process_peak_mib", "container_peak_mib", "memory_limit", "verdict"])
-    w.writerow([started.strftime("%Y-%m-%dT%H:%M:%SZ"), DATASET, files, rc, secs,
-                process_peak_mib, container_peak_mib, limit, verdict])
+        w.writerow(
+            [
+                "utc_start",
+                "dataset",
+                "clickstream_files",
+                "exit_code",
+                "seconds",
+                "process_peak_mib",
+                "container_peak_mib",
+                "memory_limit",
+                "verdict",
+            ]
+        )
+    w.writerow(
+        [
+            started.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            DATASET,
+            files,
+            rc,
+            secs,
+            process_peak_mib,
+            container_peak_mib,
+            limit,
+            verdict,
+        ]
+    )
 sys.exit(0 if rc == 0 else 1)

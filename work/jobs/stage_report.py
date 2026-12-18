@@ -12,6 +12,7 @@ Prints the slowest stages with: wall time, tasks, input read, shuffle written/re
 spill to memory/disk, and task-time median / p95 / max (max far above median = skew).
 Also saves the report to work/measure/stages_<app id>.txt.
 """
+
 import argparse
 import datetime as dt
 import json
@@ -33,8 +34,10 @@ def get(path, wait_s=120):
                 return json.load(r)
         except urllib.error.URLError as e:
             if time.time() > deadline:
-                raise SystemExit(f"History server not answering at {API} after {wait_s} s ({e.reason}). "
-                                 "Is it running? docker compose --profile history up -d spark-history")
+                raise SystemExit(
+                    f"History server not answering at {API} after {wait_s} s ({e.reason}). "
+                    "Is it running? docker compose --profile history up -d spark-history"
+                )
             print("  history server not ready yet, retrying in 5 s ...", flush=True)
             time.sleep(5)
 
@@ -59,9 +62,16 @@ def main():
     apps = get("/applications?status=completed")
     # the server loads event logs in the background: wait (up to 3 min) for the one asked for
     deadline = time.time() + 180
-    while (a.app_name and not a.list and not any(x["name"] == a.app_name for x in apps)
-           and time.time() < deadline):
-        print(f"  {a.app_name} not loaded yet ({len(apps)} applications so far), retrying in 10 s ...", flush=True)
+    while (
+        a.app_name
+        and not a.list
+        and not any(x["name"] == a.app_name for x in apps)
+        and time.time() < deadline
+    ):
+        print(
+            f"  {a.app_name} not loaded yet ({len(apps)} applications so far), retrying in 10 s ...",
+            flush=True,
+        )
         time.sleep(10)
         apps = get("/applications?status=completed")
     if a.list or not (a.app_name or a.app_id):
@@ -85,31 +95,38 @@ def main():
         start, end = ts(s.get("submissionTime")), ts(s.get("completionTime"))
         wall = (end - start).total_seconds() if start and end else 0
         try:
-            q = get(f"/applications/{app['id']}/stages/{s['stageId']}/{s['attemptId']}"
-                    f"/taskSummary?quantiles=0.5,0.95,1.0")
+            q = get(
+                f"/applications/{app['id']}/stages/{s['stageId']}/{s['attemptId']}"
+                f"/taskSummary?quantiles=0.5,0.95,1.0"
+            )
             run = q.get("executorRunTime", [0, 0, 0])
         except Exception:  # noqa: BLE001
             run = [0, 0, 0]
         rows.append((wall, s, run))
     rows.sort(key=lambda r: r[0], reverse=True)
 
-    lines = [f"Application {app['id']}  {app['name']}  started {att['startTime'][:19]}  "
-             f"total {att['duration'] / 1000:.1f} s  ({len(rows)} completed stages)",
-             "",
-             f"{'stage':>6} {'wall s':>8} {'tasks':>6} {'input MB':>10} {'shuf wr MB':>11} {'shuf rd MB':>11} "
-             f"{'spill mem MB':>13} {'spill disk MB':>14} {'task p50 s':>10} {'p95 s':>7} {'max s':>7}  name"]
-    for wall, s, run in rows[:a.top]:
+    lines = [
+        f"Application {app['id']}  {app['name']}  started {att['startTime'][:19]}  "
+        f"total {att['duration'] / 1000:.1f} s  ({len(rows)} completed stages)",
+        "",
+        f"{'stage':>6} {'wall s':>8} {'tasks':>6} {'input MB':>10} {'shuf wr MB':>11} {'shuf rd MB':>11} "
+        f"{'spill mem MB':>13} {'spill disk MB':>14} {'task p50 s':>10} {'p95 s':>7} {'max s':>7}  name",
+    ]
+    for wall, s, run in rows[: a.top]:
         lines.append(
             f"{s['stageId']:>6} {wall:>8.1f} {s['numTasks']:>6} {mb(s.get('inputBytes')):>10} "
             f"{mb(s.get('shuffleWriteBytes')):>11} {mb(s.get('shuffleReadBytes')):>11} "
             f"{mb(s.get('memoryBytesSpilled')):>13} {mb(s.get('diskBytesSpilled')):>14} "
-            f"{run[0] / 1000:>10.2f} {run[1] / 1000:>7.2f} {run[2] / 1000:>7.2f}  {s['name'][:70]}")
+            f"{run[0] / 1000:>10.2f} {run[1] / 1000:>7.2f} {run[2] / 1000:>7.2f}  {s['name'][:70]}"
+        )
     tot = lambda k: sum((r[1].get(k) or 0) for r in rows)  # noqa: E731
-    lines += ["",
-              f"All stages: input {mb(tot('inputBytes'))} MB, shuffle written {mb(tot('shuffleWriteBytes'))} MB, "
-              f"spilled {mb(tot('memoryBytesSpilled'))} MB (memory) / {mb(tot('diskBytesSpilled'))} MB (disk), "
-              f"tasks {sum(r[1]['numTasks'] for r in rows):,}",
-              "Wall times of stages can overlap; task max far above p50 means uneven work (skew)."]
+    lines += [
+        "",
+        f"All stages: input {mb(tot('inputBytes'))} MB, shuffle written {mb(tot('shuffleWriteBytes'))} MB, "
+        f"spilled {mb(tot('memoryBytesSpilled'))} MB (memory) / {mb(tot('diskBytesSpilled'))} MB (disk), "
+        f"tasks {sum(r[1]['numTasks'] for r in rows):,}",
+        "Wall times of stages can overlap; task max far above p50 means uneven work (skew).",
+    ]
     text = "\n".join(lines)
     print(text)
     os.makedirs(OUT_DIR, exist_ok=True)

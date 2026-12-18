@@ -9,6 +9,7 @@ by apply_corrections.py for the same month (run_all.py does both).
     docker compose exec spark spark-submit /home/jovyan/work/jobs/load_order_lines.py --copy dev
     docker compose exec spark spark-submit /home/jovyan/work/jobs/load_order_lines.py --copy dev --month 2025-11
 """
+
 import os
 import sys
 
@@ -27,9 +28,14 @@ def main(spark, args, log):
 
     K.overwrite_scope(clean, K.T_ORDER_LINES, args.month, "order_ts")
     snap, op, summ = K.last_snapshot(spark, K.T_ORDER_LINES)
-    log.step("written", snapshot_id=snap, operation=op,
-             added_records=summ.get("added-records"), deleted_records=summ.get("deleted-records"),
-             total_records=summ.get("total-records"))
+    log.step(
+        "written",
+        snapshot_id=snap,
+        operation=op,
+        added_records=summ.get("added-records"),
+        deleted_records=summ.get("deleted-records"),
+        total_records=summ.get("total-records"),
+    )
 
 
 if __name__ == "__main__":

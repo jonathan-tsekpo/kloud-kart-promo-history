@@ -13,6 +13,7 @@ says otherwise and you add --yes.
 
 `runs`, `running` and `stop` need only python; the others start Spark.
 """
+
 import argparse
 import datetime as dt
 import glob
@@ -21,13 +22,20 @@ import os
 import sys
 
 RUNS_DIR = "/home/jovyan/work/runs"
-TABLES = ["events", "order_lines", "products", "promotions", "promo_performance",
-          "corrections_quarantine", "reconciliation"]
+TABLES = [
+    "events",
+    "order_lines",
+    "products",
+    "promotions",
+    "promo_performance",
+    "corrections_quarantine",
+    "reconciliation",
+]
 
 
 # ------------------------------------------------------------------ no Spark needed
 def cmd_runs(a):
-    files = sorted(glob.glob(f"{RUNS_DIR}/*.json"))[-a.last:]
+    files = sorted(glob.glob(f"{RUNS_DIR}/*.json"))[-a.last :]
     if not files:
         print("No run summaries yet.")
         return
@@ -42,8 +50,10 @@ def cmd_runs(a):
         last = d["steps"][-1]["step"] if d["steps"] else "-"
         if status in ("running", "DEAD", "failed"):
             note = f"{note} (last step: {last})"
-        print(f"{d['started_utc'][:19]:20} {d['job']:24} {d['copy']:8} {d['scope']:8} {status:8} "
-              f"{str(d.get('total_seconds', '')):>8}  {note}")
+        print(
+            f"{d['started_utc'][:19]:20} {d['job']:24} {d['copy']:8} {d['scope']:8} {status:8} "
+            f"{str(d.get('total_seconds', '')):>8}  {note}"
+        )
 
 
 def _spark_submit_processes():
@@ -59,10 +69,14 @@ def _spark_submit_processes():
             continue
         # a pipeline job = the Spark launcher (spark-submit script or its JVM class) running
         # one of our job files, not ops.py itself
-        launcher = (os.path.basename(argv[0]) == "spark-submit"
-                    or "org.apache.spark.deploy.SparkSubmit" in argv)
-        job = [x for x in argv if x.startswith("/home/jovyan/work/jobs/") and x.endswith(".py")
-               and not x.endswith("/ops.py")]
+        launcher = (
+            os.path.basename(argv[0]) == "spark-submit" or "org.apache.spark.deploy.SparkSubmit" in argv
+        )
+        job = [
+            x
+            for x in argv
+            if x.startswith("/home/jovyan/work/jobs/") and x.endswith(".py") and not x.endswith("/ops.py")
+        ]
         if launcher and job:
             found.append((int(d), " ".join(argv).strip()))
     return found
@@ -79,6 +93,7 @@ def cmd_running(a):
 def cmd_stop(a):
     """Ask running pipeline jobs to stop (SIGTERM). Their unfinished write is not committed."""
     import signal
+
     procs = _spark_submit_processes()
     if not procs:
         print("No pipeline job is running. Nothing to stop.")
@@ -94,7 +109,8 @@ def cmd_stop(a):
 # ------------------------------------------------------------------ Spark commands
 def _spark():
     from pyspark.sql import SparkSession
-    s = (SparkSession.builder.appName("kk_ops").config("spark.sql.session.timeZone", "UTC").getOrCreate())
+
+    s = SparkSession.builder.appName("kk_ops").config("spark.sql.session.timeZone", "UTC").getOrCreate()
     s.sparkContext.setLogLevel("ERROR")
     return s
 
@@ -114,39 +130,51 @@ def cmd_history(a):
                s.summary['total-records'] AS total, h.is_current_ancestor AS in_current_history
         FROM {full}.snapshots s LEFT JOIN {full}.history h ON s.snapshot_id = h.snapshot_id
         ORDER BY s.committed_at""").collect()
-    meta = spark.sql(f"SELECT made_current_at, snapshot_id FROM {full}.history ORDER BY made_current_at DESC LIMIT 1").collect()
+    meta = spark.sql(
+        f"SELECT made_current_at, snapshot_id FROM {full}.history ORDER BY made_current_at DESC LIMIT 1"
+    ).collect()
     print(f"{full}: {len(rows)} snapshots. Current snapshot: {meta[0]['snapshot_id'] if meta else '-'}")
-    print(f"{'committed_at (UTC)':26} {'snapshot_id':>20} {'operation':10} {'added':>10} {'deleted':>10} {'total':>11} current_history")
-    for r in rows[-a.last:]:
-        print(f"{str(r['committed_at']):26} {r['snapshot_id']:>20} {r['operation']:10} {str(r['added']):>10} "
-              f"{str(r['deleted']):>10} {str(r['total']):>11} {r['in_current_history']}")
+    print(
+        f"{'committed_at (UTC)':26} {'snapshot_id':>20} {'operation':10} {'added':>10} {'deleted':>10} {'total':>11} current_history"
+    )
+    for r in rows[-a.last :]:
+        print(
+            f"{str(r['committed_at']):26} {r['snapshot_id']:>20} {r['operation']:10} {str(r['added']):>10} "
+            f"{str(r['deleted']):>10} {str(r['total']):>11} {r['in_current_history']}"
+        )
     spark.stop()
 
 
 def cmd_rollback(a):
     full, ident = _table(a.table)
     spark = _spark()
-    snap = spark.sql(f"SELECT snapshot_id, committed_at, operation, summary['total-records'] AS total "
-                     f"FROM {full}.snapshots WHERE snapshot_id = {int(a.snapshot)}").collect()
+    snap = spark.sql(
+        f"SELECT snapshot_id, committed_at, operation, summary['total-records'] AS total "
+        f"FROM {full}.snapshots WHERE snapshot_id = {int(a.snapshot)}"
+    ).collect()
     if not snap:
         spark.stop()
         sys.exit(f"Snapshot {a.snapshot} is not in {full} (expired, or a typo). Nothing changed.")
     s = snap[0]
     now_rows = spark.table(full).count()
-    print(f"{full}: now {now_rows:,} rows. Target snapshot {s['snapshot_id']} from {s['committed_at']} "
-          f"({s['operation']}) had {s['total']} rows.")
+    print(
+        f"{full}: now {now_rows:,} rows. Target snapshot {s['snapshot_id']} from {s['committed_at']} "
+        f"({s['operation']}) had {s['total']} rows."
+    )
     if not a.yes:
         print("PREVIEW ONLY. Add --yes to roll back. Nothing changed.")
         spark.stop()
         return
     spark.sql(f"CALL lake.system.rollback_to_snapshot('{ident}', {int(a.snapshot)})").show(truncate=False)
     spark.catalog.refreshTable(full)
-    print(f"Rolled back. {full} now has {spark.table(full).count():,} rows. Later snapshots are kept in "
-          "the history (not deleted) until snapshot expiry.")
+    print(
+        f"Rolled back. {full} now has {spark.table(full).count():,} rows. Later snapshots are kept in "
+        "the history (not deleted) until snapshot expiry."
+    )
     spark.stop()
 
 
-WAREHOUSE = "/home/jovyan/lake/warehouse"   # the "lake" catalog (spark-defaults.conf)
+WAREHOUSE = "/home/jovyan/lake/warehouse"  # the "lake" catalog (spark-defaults.conf)
 
 
 def orphan_data_files(spark, table, hours):
@@ -154,14 +182,16 @@ def orphan_data_files(spark, table, hours):
     Built from first principles because Iceberg's own procedure refuses anything under 24 h."""
     name = table.split(".")[-1]
     folder = f"{WAREHOUSE}/kk/{name}/data"
-    used = {r[0].replace("file:", "", 1) for r in
-            spark.sql(f"SELECT file_path FROM lake.kk.{name}.all_files").collect()}
+    used = {
+        r[0].replace("file:", "", 1)
+        for r in spark.sql(f"SELECT file_path FROM lake.kk.{name}.all_files").collect()
+    }
     cutoff = dt.datetime.now().timestamp() - hours * 3600
     found = []
     for root, _, files in os.walk(folder):
         for f in files:
             path = os.path.join(root, f)
-            if f.startswith(".") and f.endswith(".crc"):      # checksum side-files: follow their file
+            if f.startswith(".") and f.endswith(".crc"):  # checksum side-files: follow their file
                 base = os.path.join(root, f[1:-4])
                 if os.path.exists(base):
                     continue
@@ -180,8 +210,10 @@ def cmd_orphans(a):
     folder, n_used, found = orphan_data_files(spark, full, a.hours)
     spark.stop()
     mb = sum(sz for _, sz in found) / 1e6
-    print(f"{full}: {n_used:,} data files are used by some snapshot. "
-          f"{len(found)} file(s) in {folder} are used by none and older than {a.hours} h ({mb:.1f} MB).")
+    print(
+        f"{full}: {n_used:,} data files are used by some snapshot. "
+        f"{len(found)} file(s) in {folder} are used by none and older than {a.hours} h ({mb:.1f} MB)."
+    )
     for path, sz in found[:20]:
         print(f"   {path}  ({sz / 1e6:.1f} MB)")
     if len(found) > 20:
@@ -217,8 +249,14 @@ def main():
     o.add_argument("--hours", type=float, default=24.0)
     o.add_argument("--yes", action="store_true")
     a = p.parse_args()
-    {"runs": cmd_runs, "running": cmd_running, "stop": cmd_stop, "history": cmd_history,
-     "rollback": cmd_rollback, "orphans": cmd_orphans}[a.cmd](a)
+    {
+        "runs": cmd_runs,
+        "running": cmd_running,
+        "stop": cmd_stop,
+        "history": cmd_history,
+        "rollback": cmd_rollback,
+        "orphans": cmd_orphans,
+    }[a.cmd](a)
 
 
 if __name__ == "__main__":

@@ -21,13 +21,14 @@ Columns are named explicitly for every source; the two layouts are read separate
 
     docker compose --profile baseline run --rm --entrypoint python pandas /home/jovyan/work/baseline/run_measured.py history --job duckdb
 """
+
 import argparse
 import glob
 import os
 import sys
 import time
 
-sys.path.insert(0, "/home/jovyan/work/.pylib")   # where DuckDB is installed for the laptop container
+sys.path.insert(0, "/home/jovyan/work/.pylib")  # where DuckDB is installed for the laptop container
 import duckdb  # noqa: E402
 import pyarrow.parquet as pq  # noqa: E402
 
@@ -70,7 +71,9 @@ con.execute(f"SET threads={a.threads}")
 con.execute("SET temp_directory='/tmp/duckdb_spill'")
 con.execute("SET preserve_insertion_order=false")
 con.execute("SET TimeZone='UTC'")
-print(f"DuckDB {duckdb.__version__} on {ROOT}: memory_limit={a.memory_limit}, threads={a.threads}", flush=True)
+print(
+    f"DuckDB {duckdb.__version__} on {ROOT}: memory_limit={a.memory_limit}, threads={a.threads}", flush=True
+)
 
 # ---------------------------------------------------------------- reference
 con.execute(f"""CREATE TABLE products AS
@@ -108,14 +111,18 @@ step("reference + windows")
 
 # ---------------------------------------------------------------- order lines
 old_f, new_f = files_by_customer_type(f"{ROOT}/orders/*/*.parquet")
-cols = ("order_id, line_no, product_id, quantity, unit_price_ghs, discount_ghs, promo_code, "
-        "CASE WHEN channel = 'app' AND CAST(order_ts AS TIMESTAMP) >= TIMESTAMP '2025-03-01 01:00:00' "
-        "AND CAST(order_ts AS TIMESTAMP) < TIMESTAMP '2026-05-01 01:00:00' "
-        "THEN CAST(order_ts AS TIMESTAMP) - INTERVAL 1 HOUR ELSE CAST(order_ts AS TIMESTAMP) END AS order_ts, "
-        "status, exported_at")   # F-02 clock fix
-parts = [f"SELECT {cols} FROM read_parquet({sql_list(f)}, hive_partitioning=false)" for f in (old_f, new_f) if f]
+cols = (
+    "order_id, line_no, product_id, quantity, unit_price_ghs, discount_ghs, promo_code, "
+    "CASE WHEN channel = 'app' AND CAST(order_ts AS TIMESTAMP) >= TIMESTAMP '2025-03-01 01:00:00' "
+    "AND CAST(order_ts AS TIMESTAMP) < TIMESTAMP '2026-05-01 01:00:00' "
+    "THEN CAST(order_ts AS TIMESTAMP) - INTERVAL 1 HOUR ELSE CAST(order_ts AS TIMESTAMP) END AS order_ts, "
+    "status, exported_at"
+)  # F-02 clock fix
+parts = [
+    f"SELECT {cols} FROM read_parquet({sql_list(f)}, hive_partitioning=false)" for f in (old_f, new_f) if f
+]
 con.execute(f"""CREATE TABLE ol AS
-    SELECT * FROM ({' UNION ALL '.join(parts)})
+    SELECT * FROM ({" UNION ALL ".join(parts)})
     WHERE order_ts >= TIMESTAMP '2024-10-01' AND order_ts < TIMESTAMP '2026-10-01'
     QUALIFY row_number() OVER (PARTITION BY order_id, line_no ORDER BY exported_at DESC) = 1""")
 step("order lines: latest export")
@@ -186,14 +193,26 @@ FROM hit GROUP BY ALL""")
 step("events in windows (all clickstream files)")
 
 # ---------------------------------------------------------------- promotion table
-m = ["orders", "units", "revenue_ghs", "discount_ghs", "pending_lines", "all_lines",
-     "bulk_lines", "bulk_revenue_ghs",
-     "views", "add_to_cart", "purchase_events"]
+m = [
+    "orders",
+    "units",
+    "revenue_ghs",
+    "discount_ghs",
+    "pending_lines",
+    "all_lines",
+    "bulk_lines",
+    "bulk_revenue_ghs",
+    "views",
+    "add_to_cart",
+    "purchase_events",
+]
 per_day_cols = ", ".join(f"coalesce({c}, 0) AS {c}" for c in m)
 promo_cols = ", ".join(f"max(CASE WHEN kind = 'promo' THEN {c} END) AS promo_{c}" for c in m)
 base_cols = ", ".join(f"round(avg(CASE WHEN kind = 'baseline' THEN {c} END), 2) AS base_avg_{c}" for c in m)
-lifts = ", ".join(f"round(CAST(promo_{c} AS DOUBLE) / nullif(base_avg_{c}, 0), 3) AS lift_{c}"
-                  for c in ["orders", "units", "revenue_ghs", "views", "add_to_cart"])
+lifts = ", ".join(
+    f"round(CAST(promo_{c} AS DOUBLE) / nullif(base_avg_{c}, 0), 3) AS lift_{c}"
+    for c in ["orders", "units", "revenue_ghs", "views", "add_to_cart"]
+)
 con.execute(f"""CREATE TABLE result AS
 WITH per_day AS (
     SELECT w.promo_code, w.kind, w.w_date, {per_day_cols}

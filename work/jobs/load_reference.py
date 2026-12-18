@@ -7,13 +7,13 @@ not redo work for the whole history (decided 2026-12-16, month target).
 
     docker compose exec spark spark-submit /home/jovyan/work/jobs/load_reference.py --copy dev
 """
+
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kk_common as K  # noqa: E402
 from pyspark.sql import functions as F  # noqa: E402
-
 
 FP_KEY = "kk.source-sha256"
 
@@ -49,8 +49,11 @@ def main(spark, args, log):
         promos = K.read_promotions(spark, root)
         promos.writeTo(K.T_PROMOTIONS).overwrite(F.lit(True))
         remember(spark, K.T_PROMOTIONS, c_path)
-        log.step("promotions", rows=spark.table(K.T_PROMOTIONS).count(),
-                 month_end=spark.table(K.T_PROMOTIONS).filter("is_month_end").count())
+        log.step(
+            "promotions",
+            rows=spark.table(K.T_PROMOTIONS).count(),
+            month_end=spark.table(K.T_PROMOTIONS).filter("is_month_end").count(),
+        )
 
 
 if __name__ == "__main__":
