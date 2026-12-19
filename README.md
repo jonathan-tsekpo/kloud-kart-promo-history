@@ -91,6 +91,9 @@ The judgement calls the results rest on, where each is used, and what changes if
   unused import removed; no change to what the code does). Checked with a run on the 2% dev sample into
   separate test tables, 18 Dec 2026: the same counts as before the change
   (`work/runs/20261218T103907Z_run_all_dev_all.json`).
+- On 19 Dec 2026, `ops.py orphans` gained a warning for unused files that are still too new to delete
+  (post-mortem `postmortems/2026-12-19-killed-month-run.md`); what it finds and deletes is unchanged. Checked
+  on a test folder and in the container.
 
 ### Python, requirements and code checks
 
