@@ -77,8 +77,8 @@ still marked "running") and `work/runs/20261219T100619Z_run_all_history_2025-11.
 
 ## Actions taken
 
-| Action | Done? | Where (commit, file, runbook section) |
-|---|---|---|
-| `ops.py orphans` now prints `WAIT: …` when unused files exist that are too new to delete, with the time to run again, so "0 files" cannot be mistaken for "nothing left behind" | Done | `work/jobs/ops.py` (`young_warning`); runbook section 7 and its change log |
-| Runbook section 7 names which table to clean (from the dead run's last step) and when (15 minutes after the kill) | Done (18 Dec, after the practice drill) | `runbooks/recovery.md` section 7 |
-| Clean-up repeated after the 15-minute minimum | Done | `work/drills/2026-12-19-killed-run/8-` and `9-` |
+| Action | Owner | Done? | Where (commit, file, runbook section) |
+|---|---|---|---|
+| `ops.py orphans` now prints `WAIT: …` when unused files exist that are too new to delete, with the time to run again, so "0 files" cannot be mistaken for "nothing left behind" | Jonathan Tsekpo | Done | `work/jobs/ops.py` (`young_warning`); runbook section 7 and its change log |
+| Runbook section 7 names which table to clean (from the dead run's last step) and when (15 minutes after the kill) | Jonathan Tsekpo | Done (18 Dec, after the practice drill) | `runbooks/recovery.md` section 7 |
+| Clean-up repeated after the 15-minute minimum | Jonathan Tsekpo | Done | `work/drills/2026-12-19-killed-run/8-` and `9-` |

@@ -65,8 +65,8 @@ Here the change was ours, so the file was removed and the month rerun (section 5
 
 ## Actions taken
 
-| Action | Done? | Where (commit, file, runbook section) |
-|---|---|---|
-| Runbook section 4 now says earlier steps of the same run may already have written, and why their data is still good | Done | `runbooks/recovery.md` section 4 and its change log |
-| The rehearsal tool is in the repository, so this drill can be repeated with a renamed, retyped or added column without touching the generator's files | Done | `work/drills/rehearse_column_change.py` |
-| Show only the differing columns in the layout message | Not done | Considered; the full lists already identify the change, and changing the check's output was not worth the risk before submission |
+| Action | Owner | Done? | Where (commit, file, runbook section) |
+|---|---|---|---|
+| Runbook section 4 now says earlier steps of the same run may already have written, and why their data is still good | Jonathan Tsekpo | Done | `runbooks/recovery.md` section 4 and its change log |
+| The rehearsal tool is in the repository, so this drill can be repeated with a renamed, retyped or added column without touching the generator's files | Jonathan Tsekpo | Done | `work/drills/rehearse_column_change.py` |
+| Show only the differing columns in the layout message | Jonathan Tsekpo | Not done | Considered; the full lists already identify the change, and changing the check's output was not worth the risk before submission |
