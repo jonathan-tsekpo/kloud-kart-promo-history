@@ -2,7 +2,7 @@
 
 ## The problem it solves
 
-The brief asks that Finance's corrections can be shown before and after "when an auditor asks" . The pipeline does that with time travel: every write keeps an older version of the table. Earlier, the corrected lines read 0.00 GHS of discount and 1,228,485.46 GHS of delivered sales before the correction, against 347,582.51 and 921,359.65 after.
+The brief asks that Finance's corrections can be shown before and after "when an auditor asks". The pipeline does that with time travel: every write keeps an older version of the table. Earlier, the corrected lines read 0.00 GHS of discount and 1,228,485.46 GHS of delivered sales before the correction, against 347,582.51 and 921,359.65 after.
 
 But old versions do not live forever. The maintenance job cleans up versions older than 7 days, keeping the last 10, so the tables do not grow without limit. A busy week of reruns can also push the version from before the corrections out of those 10. Auditors usually ask weeks or months later. By then the "before" numbers would be gone, and Kloud Kart could no longer show what the corrections changed. That is exactly the question the brief says must be answerable.
 

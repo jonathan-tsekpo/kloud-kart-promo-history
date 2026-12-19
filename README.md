@@ -63,6 +63,21 @@ Expected (cohort as given): 5,310,290 raw order lines → 5,089,479 curated; 107
 
 No secrets are committed: `.env` is git-ignored and only `.env.example` (empty values) is in the repo.
 
+### Assumptions
+
+The judgement calls the results rest on, where each is used, and what changes if it is wrong.
+
+| Assumption | Used in | If it is wrong |
+|---|---|---|
+| Ghana time is UTC all year (no daylight saving), so times with no zone are read as UTC | all time handling | every promotion's hours shift |
+| The same hours on the 4 nearest earlier ordinary days are a fair "normal" for a promotion | promotion lift (`build_promo_performance.py`) | lift is over- or understated, e.g. around paydays or holidays |
+| Lines of 20 or more units are the one bulk buyer and do not count toward promotion results | F-01; lift | if bulk sales count as promotion success, lifts are understated (business decision still open) |
+| The app clock is exactly 1 hour late for every app order from March 2025 to April 2026 (measured median 60.7 min, all over 30 min) | F-02 clock fix | a few orders land in the wrong hour |
+| Copies of a duplicated event are identical, so they fall on the same day (true for all 429,495 measured) | duplicate removal within each day (tuning H4) | a copy on another day would be counted twice |
+| Growth to triple follows a straight line from 1× to 2× | ADR-001; the 3× figures | the laptop could run out of memory before 3× |
+| The 2 GB container stands in for Adwoa's laptop | Pandas baseline; ADR-001 | her laptop could fail sooner or later than measured |
+| "Sales" means delivered lines, net of discount; there is no cost data | all results; the memo | the results say nothing about profit |
+
 ### Tested on
 
 - Windows 11 Business, Docker Engine 29.9.3 (Docker Desktop on WSL2).
