@@ -1,0 +1,11 @@
+started (UTC)        job                      copy     scope    status    seconds  note
+2026-12-17T10:25:07  run_all                  history  2025-11  ok          130.1  
+2026-12-17T10:29:59  run_all                  history  2025-11  ok          128.5  
+2026-12-17T10:32:19  run_all                  history  2025-11  ok          134.0  
+2026-12-17T10:43:34  run_all                  history  2026-03  ok          143.5  
+2026-12-17T10:46:09  run_all                  history  2026-03  ok          143.4  
+2026-12-17T10:48:42  run_all                  history  2026-03  ok          142.3  
+2026-12-18T10:39:07  run_all                  dev      all      ok          102.6  
+2026-12-19T10:02:30  run_all                  history  2025-11  DEAD               says running but no job is running: it was killed or crashed (last step: event types checked)
+2026-12-19T10:06:19  run_all                  history  2025-11  ok          246.2  
+2026-12-19T10:18:40  run_all                  drill    2025-11  failed      101.7  STOPPED: 1 file(s) do not match any known layout. First: /home/jovyan/data/drill/clickstre (last step: START load_events)

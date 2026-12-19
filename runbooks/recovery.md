@@ -79,7 +79,8 @@ The run summaries are JSON files in `work/runs/` (one per run; the `steps` list 
 ## 4. The pipeline stopped on purpose (`PIPELINE STOPPED`)
 
 These stops mean **the input changed**. Do not edit the code to make the message go away until you
-know why the input changed. The step that stopped wrote nothing, so the tables are still the last good version.
+know why the input changed. The step that stopped wrote nothing. Earlier steps of the same run may already
+have written, but only from files that passed their own checks, so every table still holds good data.
 
 | Message starts with | What happened | What to do first |
 |---|---|---|
@@ -176,6 +177,8 @@ still running is never touched. What is left was written by a write that never c
 - **When:** only once `--hours` has passed **since the kill**. Leftover files are as young as the
   kill, so a check run sooner skips them and reports 0 without proving anything. Killed at 09:25 →
   `--hours 0.25` at 09:40 or later.
+- **If it prints `WAIT: …`:** unused files exist that are still too new to delete, almost always the
+  leftovers of the killed write. Nothing was deleted; run it again after the time it gives.
 
 Iceberg's own orphan procedure (used by the weekly `maintain_tables.py`, together with compaction
 and snapshot expiry) refuses anything younger than 24 hours, which is why the helper exists:
@@ -215,3 +218,5 @@ Then add a line below for anything this runbook got wrong.
 | 2026-12-17 | Section 9: where post-mortems and drill evidence go | So whoever handles the next incident finds them from the runbook |
 | 2026-12-17 | Sections 1 and 5: rebuild timings after tuning; what a month run touches; row-by-row check | The month check found the reconciliation counting app orders by the uncorrected time (fixed); section 5 described the month run as it was before tuning |
 | 2026-12-18 | Section 7: which table to clean (from the DEAD run's last step) and when (once `--hours` has passed since the kill); example commands use `<table>` | Practice drill on a fresh clone: the first check ran too soon, on the wrong table, and reported 0 files without proving anything (details in section 7) |
+| 2026-12-19 | Section 7: `ops.py orphans` now prints `WAIT: …` when unused files are too new to delete | Self-run drill of 19 Dec: the clean-up check ran 9.5 minutes after the kill, under the 15-minute minimum, and reported 0 files, the same trap as the practice drill of 18 Dec. The tool now says when to run again instead of relying on the operator to remember |
+| 2026-12-19 | Section 4: earlier steps of a stopped run may already have written | Self-run drill 2 of 19 Dec: the order-lines step had committed before the events step stopped; the old wording said the tables were unchanged |

@@ -187,7 +187,7 @@ def orphan_data_files(spark, table, hours):
         for r in spark.sql(f"SELECT file_path FROM lake.kk.{name}.all_files").collect()
     }
     cutoff = dt.datetime.now().timestamp() - hours * 3600
-    found = []
+    found, young = [], []
     for root, _, files in os.walk(folder):
         for f in files:
             path = os.path.join(root, f)
@@ -195,9 +195,30 @@ def orphan_data_files(spark, table, hours):
                 base = os.path.join(root, f[1:-4])
                 if os.path.exists(base):
                     continue
-            if path not in used and os.path.getmtime(path) < cutoff:
+            if path in used:
+                continue
+            if os.path.getmtime(path) < cutoff:
                 found.append((path, os.path.getsize(path)))
-    return folder, len(used), found
+            else:
+                young.append((path, os.path.getsize(path), os.path.getmtime(path)))
+    return folder, len(used), found, young
+
+
+def young_warning(young, hours):
+    """Unused files too new to delete: almost always left by a job that died minutes ago.
+    Say so, and say when they will be old enough, so a '0 files' result is not mistaken
+    for 'nothing was left behind'."""
+    if not young:
+        return None
+    newest = max(m for _, _, m in young)
+    ready = dt.datetime.fromtimestamp(newest + hours * 3600, dt.timezone.utc)
+    age_min = (dt.datetime.now().timestamp() - newest) / 60
+    mb = sum(sz for _, sz, _ in young) / 1e6
+    return (
+        f"WAIT: {len(young)} file(s) used by no snapshot are younger than {hours} h "
+        f"({mb:.1f} MB; newest {age_min:.0f} min old), most likely left by a job that died recently. "
+        f"They were left alone. Run this again after {ready:%Y-%m-%d %H:%M:%S} UTC to clean them."
+    )
 
 
 def cmd_orphans(a):
@@ -207,7 +228,7 @@ def cmd_orphans(a):
     if a.hours < 0.25:
         sys.exit("--hours must be at least 0.25 (15 minutes) so nothing just written is touched.")
     spark = _spark()
-    folder, n_used, found = orphan_data_files(spark, full, a.hours)
+    folder, n_used, found, young = orphan_data_files(spark, full, a.hours)
     spark.stop()
     mb = sum(sz for _, sz in found) / 1e6
     print(
@@ -218,6 +239,9 @@ def cmd_orphans(a):
         print(f"   {path}  ({sz / 1e6:.1f} MB)")
     if len(found) > 20:
         print(f"   ... and {len(found) - 20} more")
+    warning = young_warning(young, a.hours)
+    if warning:
+        print(warning)
     if not a.yes:
         print("DRY RUN: nothing deleted. Add --yes to delete these files.")
         return

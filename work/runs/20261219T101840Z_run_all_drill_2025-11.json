@@ -1,0 +1,139 @@
+{
+  "job": "run_all",
+  "copy": "drill",
+  "scope": "2025-11",
+  "started_utc": "2026-12-19T10:18:40.088181+00:00",
+  "status": "failed",
+  "steps": [
+    {
+      "step": "START create_tables",
+      "seconds": 0.0
+    },
+    {
+      "step": "tables ready",
+      "seconds": 5.1,
+      "tables": [
+        "corrections_quarantine",
+        "events",
+        "order_lines",
+        "products",
+        "promo_performance",
+        "promotions",
+        "reconciliation"
+      ]
+    },
+    {
+      "step": "DONE create_tables",
+      "seconds": 0.0
+    },
+    {
+      "step": "START evolve_tables",
+      "seconds": 0.0
+    },
+    {
+      "step": "events evolved",
+      "seconds": 0.7,
+      "columns_added": [],
+      "partitioning_before": [
+        "days(event_ts)"
+      ],
+      "partitioning_now": [
+        "days(event_ts)"
+      ],
+      "properties_set": {}
+    },
+    {
+      "step": "order_lines evolved",
+      "seconds": 0.3,
+      "columns_added": [],
+      "partitioning_before": [
+        "days(order_ts)"
+      ],
+      "partitioning_now": [
+        "days(order_ts)"
+      ],
+      "properties_set": {}
+    },
+    {
+      "step": "DONE evolve_tables",
+      "seconds": 0.0
+    },
+    {
+      "step": "START load_reference",
+      "seconds": 0.1
+    },
+    {
+      "step": "products",
+      "seconds": 0.2,
+      "skipped": "source file unchanged since last load"
+    },
+    {
+      "step": "promotions",
+      "seconds": 0.1,
+      "skipped": "source file unchanged since last load"
+    },
+    {
+      "step": "DONE load_reference",
+      "seconds": 0.0
+    },
+    {
+      "step": "START load_order_lines",
+      "seconds": 0.1
+    },
+    {
+      "step": "prepared",
+      "seconds": 3.8,
+      "scope": "2025-11"
+    },
+    {
+      "step": "written",
+      "seconds": 47.8,
+      "snapshot_id": 3886806375731404516,
+      "operation": "overwrite",
+      "added_records": "220811",
+      "deleted_records": "220811",
+      "total_records": "5089479"
+    },
+    {
+      "step": "DONE load_order_lines",
+      "seconds": 0.0
+    },
+    {
+      "step": "START apply_corrections",
+      "seconds": 0.1
+    },
+    {
+      "step": "checked list",
+      "seconds": 36.0,
+      "rows_in_file": 1891,
+      "repeated_rows_collapsed": 2,
+      "quarantined: no matching order line": 5,
+      "quarantined_total": 5,
+      "usable_lines": 1884,
+      "quarantined_pct": 0.26
+    },
+    {
+      "step": "merged",
+      "seconds": 7.4,
+      "lines_changed": 0,
+      "discount_changed_lines": 0,
+      "discount_added_ghs": "0.00",
+      "skipped": "no corrections for order lines in scope"
+    },
+    {
+      "step": "DONE apply_corrections",
+      "seconds": 0.0
+    },
+    {
+      "step": "START load_events",
+      "seconds": 0.1
+    }
+  ],
+  "conf": [],
+  "namespace": "lake.kk",
+  "no_prune": false,
+  "spark_app_id": "local-1797675513600",
+  "finished_utc": "2026-12-19T10:20:21.835958+00:00",
+  "total_seconds": 101.7,
+  "error": "STOPPED: 1 file(s) do not match any known layout. First: /home/jovyan/data/drill/clickstream/ingest_date=2025-11-15/part-zz-rehearsal-new-export.parquet\n  found:    [('event_id', 'string'), ('session_id', 'string'), ('customer_id', 'int64'), ('product_id', 'int32'), ('event_name', 'string'), ('event_ts', 'timestamp[us, tz=UTC]'), ('price_pesewas', 'int64'), ('device', 'string'), ('city', 'string'), ('referrer', 'string'), ('order_id', 'string'), ('app_version', 'string')]\n  expected: [('event_id', 'string'), ('session_id', 'string'), ('customer_id', 'int64'), ('product_id', 'int32'), ('event_type', 'string'), ('event_ts', 'timestamp[us]'), ('price_ghs', 'double'), ('device', 'string'), ('city', 'string'), ('referrer', 'string'), ('order_id', 'string')] OR [('event_id', 'string'), ('session_id', 'string'), ('customer_id', 'int64'), ('product_id', 'int32'), ('event_type', 'string'), ('event_ts', 'timestamp[us, tz=UTC]'), ('price_pesewas', 'int64'), ('device', 'string'), ('city', 'string'), ('referrer', 'string'), ('order_id', 'string'), ('app_version', 'string')]\nNothing was written. Check what changed in the export before re-running."
+}

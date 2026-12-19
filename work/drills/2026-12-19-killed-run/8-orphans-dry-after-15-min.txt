@@ -1,0 +1,2 @@
+lake.kk.events: 5,644 data files are used by some snapshot. 0 file(s) in /home/jovyan/lake/warehouse/kk/events/data are used by none and older than 0.25 h (0.0 MB).
+DRY RUN: nothing deleted. Add --yes to delete these files.
