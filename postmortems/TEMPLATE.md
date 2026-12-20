@@ -1,5 +1,9 @@
 # Post-mortem: <what happened, in a few words>
 
+> Blank template: copy it to `postmortems/<date>-<what-happened>.md` for each drill or incident.
+> Filled-in examples: `postmortems/2026-12-19-killed-month-run.md` and
+> `postmortems/2026-12-19-renamed-column.md`. Their raw evidence is in `work/drills/<date>-<what>/`.
+
 - **Date of incident:** YYYY-MM-DD, HH:MM–HH:MM UTC
 - **Written:** YYYY-MM-DD (within a day of the incident)
 - **Author:**

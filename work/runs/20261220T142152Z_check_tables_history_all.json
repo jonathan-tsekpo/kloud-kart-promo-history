@@ -1,0 +1,112 @@
+{
+  "job": "check_tables",
+  "copy": "history",
+  "scope": "all",
+  "started_utc": "2026-12-20T14:21:52.732916+00:00",
+  "status": "ok",
+  "steps": [
+    {
+      "step": "events new columns checked",
+      "seconds": 57.7,
+      "column_types": {
+        "category": "string"
+      },
+      "category_filled_by_month": [
+        {
+          "month": "2026-04",
+          "rows": 4948750,
+          "with_category": 4639249
+        },
+        {
+          "month": "2026-05",
+          "rows": 5216165,
+          "with_category": 4890105
+        },
+        {
+          "month": "2026-06",
+          "rows": 5082715,
+          "with_category": 4765131
+        },
+        {
+          "month": "2026-07",
+          "rows": 5404456,
+          "with_category": 5066265
+        },
+        {
+          "month": "2026-08",
+          "rows": 5517841,
+          "with_category": 5172983
+        },
+        {
+          "month": "2026-09",
+          "rows": 5429284,
+          "with_category": 5088840
+        },
+        {
+          "month": "older",
+          "rows": 75894099,
+          "with_category": 71146259
+        }
+      ]
+    },
+    {
+      "step": "order_lines new columns checked",
+      "seconds": 10.8,
+      "column_types": {
+        "category": "string",
+        "correction_reason": "string",
+        "correction_raised_on": "date"
+      },
+      "category_filled_by_month": [
+        {
+          "month": "2026-04",
+          "rows": 234802,
+          "with_category": 234802
+        },
+        {
+          "month": "2026-05",
+          "rows": 247496,
+          "with_category": 247496
+        },
+        {
+          "month": "2026-06",
+          "rows": 240917,
+          "with_category": 240917
+        },
+        {
+          "month": "2026-07",
+          "rows": 256796,
+          "with_category": 256796
+        },
+        {
+          "month": "2026-08",
+          "rows": 261216,
+          "with_category": 261216
+        },
+        {
+          "month": "2026-09",
+          "rows": 256672,
+          "with_category": 256672
+        },
+        {
+          "month": "older",
+          "rows": 3591580,
+          "with_category": 3591580
+        }
+      ]
+    },
+    {
+      "step": "correction columns checked",
+      "seconds": 4.0,
+      "lines_with_reason": 1884,
+      "lines_with_raised_on": 1884,
+      "reason_and_date_disagree": 0
+    }
+  ],
+  "conf": [],
+  "namespace": "lake.kk",
+  "no_prune": false,
+  "spark_app_id": "local-1797776506676",
+  "finished_utc": "2026-12-20T14:27:19.159519+00:00",
+  "total_seconds": 326.4
+}

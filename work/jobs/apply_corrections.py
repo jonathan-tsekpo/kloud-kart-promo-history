@@ -97,9 +97,14 @@ def prepare(spark, root, order_keys):
         .unionByName(q_too_big.select(*cols))
     )
     counts = {"rows_in_file": total, "repeated_rows_collapsed": int(repeated_rows)}
-    for r in quarantine.groupBy("quarantine_reason").count().collect():
-        counts[f"quarantined: {r['quarantine_reason']}"] = r["count"]
-    counts["quarantined_total"] = sum(v for k, v in counts.items() if k.startswith("quarantined:"))
+    # reasons are values, not keys, so every key in the run summary is snake_case
+    reason_counts = quarantine.groupBy("quarantine_reason").count().collect()
+    by_reason = sorted(
+        ({"reason": r["quarantine_reason"], "rows": r["count"]} for r in reason_counts),
+        key=lambda x: x["reason"],
+    )
+    counts["quarantined_by_reason"] = by_reason
+    counts["quarantined_total"] = sum(x["rows"] for x in by_reason)
     counts["usable_lines"] = usable.count()
     return usable, quarantine, counts
 

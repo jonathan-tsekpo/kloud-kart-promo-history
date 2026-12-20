@@ -59,7 +59,9 @@ The run summaries are JSON files in `work/runs/` (one per run; the `steps` list 
 
 1. **Make sure nothing is running:** `ops.py running` must say "No pipeline job is running".
    Never run two jobs at once: the table catalogue is not safe for two writers.
-2. **Find where it stopped:** `ops.py runs` shows the last step reached.
+2. **Find where it stopped:** `ops.py runs` shows the last step reached. You may also have been told
+   already: since 20 Dec 2026 the next job of the same scope prints `WARNING: earlier ... run(s) ...
+   never finished` when it starts, and records them in its run summary (`unfinished_earlier_runs`).
 3. **Look at the table that step was writing** (for a killed load_events: `events`):
    ```powershell
    docker compose exec spark spark-submit /home/jovyan/work/jobs/ops.py history --table events
@@ -220,3 +222,4 @@ Then add a line below for anything this runbook got wrong.
 | 2026-12-18 | Section 7: which table to clean (from the DEAD run's last step) and when (once `--hours` has passed since the kill); example commands use `<table>` | Practice drill on a fresh clone: the first check ran too soon, on the wrong table, and reported 0 files without proving anything (details in section 7) |
 | 2026-12-19 | Section 7: `ops.py orphans` now prints `WAIT: …` when unused files are too new to delete | Self-run drill of 19 Dec: the clean-up check ran 9.5 minutes after the kill, under the 15-minute minimum, and reported 0 files, the same trap as the practice drill of 18 Dec. The tool now says when to run again instead of relying on the operator to remember |
 | 2026-12-19 | Section 4: earlier steps of a stopped run may already have written | Self-run drill 2 of 19 Dec: the order-lines step had committed before the events step stopped; the old wording said the tables were unchanged |
+| 2026-12-20 | Section 3: the next job warns about earlier runs that never finished | Hygiene review: a killed run was only found when someone ran `ops.py runs` |

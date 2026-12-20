@@ -123,10 +123,9 @@ def main(spark, args, log):
         ("distinct lines", n_keys_c, "identical rows listed twice (F-15)"),
     ]
     left = n_keys_c
-    for k, v in c.items():
-        if k.startswith("quarantined: "):
-            left -= v
-            rows.append((f"after quarantine: {k[13:]}", left, f"{k[13:]} (F-14)"))
+    for q in c["quarantined_by_reason"]:
+        left -= q["rows"]
+        rows.append((f"after quarantine: {q['reason']}", left, f"{q['reason']} (F-14)"))
     rows.append(("applied to order_lines", applied, "must equal the line above"))
     result += stages("corrections", rows)
     if applied != c["usable_lines"]:

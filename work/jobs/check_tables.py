@@ -1,5 +1,6 @@
 """
-Read-only evidence about the curated tables (prints only; writes nothing).
+Read-only evidence about the curated tables (writes no table; the counts for the columns
+added by the mid-lab change are also saved in the run summary).
 
 1. Mixed layouts: data files per partition layout (spec id) for events and order_lines.
 2. Mid-lab change: how many rows have category / correction reason filled.
@@ -39,7 +40,7 @@ def main(spark, args, log):
 
     for t, ts in ((K.T_EVENTS, "event_ts"), (K.T_ORDER_LINES, "order_ts")):
         print(f"\n== {t}: category filled, last 6 months and everything older")
-        show(
+        filled = (
             spark.table(t)
             .withColumn(
                 "m",
@@ -54,8 +55,33 @@ def main(spark, args, log):
             )
             .orderBy("m")
         )
+        show(filled)
+        types = {f.name: f.dataType.simpleString() for f in spark.table(t).schema.fields}
+        log.step(
+            f"{t.split('.')[-1]} new columns checked",
+            column_types={
+                c: types[c] for c in ("category", "correction_reason", "correction_raised_on") if c in types
+            },
+            category_filled_by_month=[
+                {"month": r["m"], "rows": r["rows"], "with_category": r["with_category"]}
+                for r in filled.collect()
+            ],
+        )
 
     ol = spark.table(K.T_ORDER_LINES)
+    reason_set = F.col("correction_reason").isNotNull()
+    date_set = F.col("correction_raised_on").isNotNull()
+    cc = ol.agg(
+        F.sum(F.when(reason_set, 1).otherwise(0)).alias("with_reason"),
+        F.sum(F.when(date_set, 1).otherwise(0)).alias("with_raised_on"),
+        F.sum(F.when(reason_set != date_set, 1).otherwise(0)).alias("reason_without_date_or_back"),
+    ).first()
+    log.step(
+        "correction columns checked",
+        lines_with_reason=cc["with_reason"],
+        lines_with_raised_on=cc["with_raised_on"],
+        reason_and_date_disagree=cc["reason_without_date_or_back"],
+    )
     print("\n== order_lines: corrected lines that say why")
     show(
         ol.filter(F.col("correction_reason").isNotNull())

@@ -704,6 +704,29 @@ class RunLog:
             json.dump(self.doc, fh, indent=2, default=str)
 
 
+def unfinished_runs(job, copy, scope, runs_dir=RUNS_DIR, exclude=None):
+    """Earlier summaries of this job, copy and scope still marked 'running' with no later 'ok' run.
+
+    Such a run was killed or crashed (or is still running in another process). Its tables may
+    hold a partial write until it is rerun: runbook section 3.
+    """
+    found = []
+    for f in sorted(glob.glob(f"{runs_dir}/*.json")):
+        if f == exclude:
+            continue
+        try:
+            d = json.load(open(f))
+        except (OSError, ValueError):
+            continue
+        if (d.get("job"), d.get("copy"), d.get("scope")) != (job, copy, scope):
+            continue
+        if d.get("status") == "running":
+            found.append(os.path.basename(f))
+        elif d.get("status") == "ok":
+            found = []  # a later successful run of the same scope settles the earlier ones
+    return found
+
+
 def run_job(job_name, main, argv=None, description=""):
     """Standard wrapper: parse args, start Spark, log, exit non-zero on failure."""
     args = parse_args(argv, description)
@@ -712,6 +735,16 @@ def run_job(job_name, main, argv=None, description=""):
         key, _, value = kv.partition("=")
         spark.conf.set(key.strip(), value.strip())
     log = RunLog(job_name, args)
+    stale = unfinished_runs(job_name, args.copy, args.month or "all", exclude=log.path)
+    if stale:
+        log.doc["unfinished_earlier_runs"] = stale
+        print(
+            f"\nWARNING: earlier {job_name} run(s) for {args.copy}/{args.month or 'all'} never finished: "
+            f"{', '.join(stale)}. If no other job is running, they were killed; this run replaces their "
+            f"work. Afterwards clean up as in runbooks/recovery.md section 7.\n",
+            file=sys.stderr,
+            flush=True,
+        )
     log.doc["conf"] = args.conf
     log.doc["namespace"] = NS
     log.doc["no_prune"] = bool(getattr(args, "no_prune", False))
@@ -720,6 +753,7 @@ def run_job(job_name, main, argv=None, description=""):
         main(spark, args, log)
         log.finish("ok")
     except PipelineStop as e:
+        log.doc["failed_after_step"] = log.doc["steps"][-1]["step"] if log.doc["steps"] else None
         log.finish("failed", f"STOPPED: {e}")
         print(f"\nPIPELINE STOPPED ({job_name}): {e}\n", file=sys.stderr, flush=True)
         spark.stop()
@@ -727,6 +761,7 @@ def run_job(job_name, main, argv=None, description=""):
     except Exception as e:  # noqa: BLE001 - recorded, then re-raised
         # keep the real cause (a Java error's message), not just the Python wrapper
         msg = str(e)
+        log.doc["failed_after_step"] = log.doc["steps"][-1]["step"] if log.doc["steps"] else None
         log.finish("failed", (type(e).__name__ + ": " + msg)[:4000])
         spark.stop()
         raise

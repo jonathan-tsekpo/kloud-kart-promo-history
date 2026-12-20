@@ -40,7 +40,7 @@ def cmd_runs(a):
         print("No run summaries yet.")
         return
     alive = _spark_submit_processes()
-    print(f"{'started (UTC)':20} {'job':24} {'copy':8} {'scope':8} {'status':8} {'seconds':>8}  note")
+    rows = []
     for f in files:
         d = json.load(open(f))
         note = d.get("error", "")[:90]
@@ -50,10 +50,18 @@ def cmd_runs(a):
         last = d["steps"][-1]["step"] if d["steps"] else "-"
         if status in ("running", "DEAD", "failed"):
             note = f"{note} (last step: {last})"
-        print(
-            f"{d['started_utc'][:19]:20} {d['job']:24} {d['copy']:8} {d['scope']:8} {status:8} "
-            f"{str(d.get('total_seconds', '')):>8}  {note}"
-        )
+        seconds = str(d.get("total_seconds", ""))
+        rows.append((d["started_utc"][:19], d["job"], d["copy"], d["scope"], status, seconds, note))
+    head = ("started (UTC)", "job", "copy", "scope", "status", "seconds", "note")
+    # each column as wide as its longest value, so long job names keep the table aligned
+    w = [max(len(r[i]) for r in [head, *rows]) for i in range(6)]
+
+    def line(r):
+        return "  ".join([*(r[i].ljust(w[i]) for i in range(5)), r[5].rjust(w[5]), r[6]])
+
+    print(line(head))
+    for r in rows:
+        print(line(r))
 
 
 def _spark_submit_processes():
