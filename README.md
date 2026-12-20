@@ -1,4 +1,4 @@
-# Kloud Kart promotion history (lab 05A)
+# Kloud Kart promotion history
 
 Two years of Kloud Kart's clickstream and order exports, diagnosed, cleaned into Iceberg tables,
 and turned into a per-promotion performance table, plus the measurements and decisions behind it.
@@ -87,33 +87,19 @@ The judgement calls the results rest on, where each is used, and what changes if
 - **Fresh-clone rebuild** (section 0 in a new folder with new data volumes), 18 Dec 2026, at commit
   `d4b39a51a8e05d384818391a41de1dd11acf474c`: every expected count above matched, the month rerun and its
   reconciliation passed, and `compare_promo` reported 0 differing metrics.
-- Later commits change the runbook text, add the lint settings and reformat the code (imports sorted, one
-  unused import removed; no change to what the code does). Checked with a run on the 2% dev sample into
-  separate test tables, 18 Dec 2026: the same counts as before the change
-  (`work/runs/20261218T103907Z_run_all_dev_all.json`).
+- Later commits update the runbook and tidy the code layout (imports sorted, one unused import removed;
+  what the code does is unchanged). Checked with a run on the 2% dev sample into separate test tables,
+  18 Dec 2026: the same counts as before (`work/runs/20261218T103907Z_run_all_dev_all.json`).
 - On 19 Dec 2026, `ops.py orphans` gained a warning for unused files that are still too new to delete
   (post-mortem `postmortems/2026-12-19-killed-month-run.md`); what it finds and deletes is unchanged. Checked
   on a test folder and in the container.
 
-### Python, requirements and code checks
+### Python and requirements
 
-- **Python 3.13** (`.python-version`), the version in the provided image. Inside Docker nothing needs
-  installing except DuckDB (section 0).
-- **`requirements.txt`** pins the image's PySpark, pyarrow and pandas (so the code can be checked outside
-  Docker against the same versions), DuckDB, and the lint tool `ruff`.
-- **Lint and format:** rules are listed explicitly in `ruff.toml`, so a newer ruff cannot change the
-  result by turning on more rules.
-
-  ```bash
-  python -m venv .venv && . .venv/bin/activate      # Windows: .venv\Scripts\activate
-  pip install ruff==0.16.9
-  ruff check .
-  ruff format --check .
-  ```
-- **Not checked, on purpose:** `generate_history.py` and `analyst_promo_report.py`. Both were supplied
-  with the lab and are kept exactly as provided: the generator defines the raw exports (the evidence),
-  and Adwoa's script is the baseline that is measured "exactly as she runs it". Reformatting either would
-  make it differ from what was supplied.
+- **Python 3.13** (`.python-version`), the version in the Docker image. Inside Docker, the only extra
+  install is DuckDB (section 0).
+- **`requirements.txt`** lists the exact package versions the code uses: PySpark, pyarrow, pandas and
+  numpy (the versions in the image) and DuckDB. You only need it to run or check the code outside Docker.
 
 ---
 

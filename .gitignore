@@ -19,7 +19,6 @@ Thumbs.db
 # DuckDB installed for the laptop container (pip --target), not our code
 work/.pylib/
 
-# Local virtual environments and tool caches
+# Local virtual environments
 .venv/
 venv/
-.ruff_cache/
